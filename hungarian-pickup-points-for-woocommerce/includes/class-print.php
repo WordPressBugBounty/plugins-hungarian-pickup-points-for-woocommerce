@@ -90,6 +90,35 @@ if ( ! class_exists( 'VP_Woo_Pont_Print', false ) ) :
 			return $mpdf->Output('file.pdf', 'S');
 		}
 
+		//Merge PDF files one after another, keeping each page's original size
+		public static function merge_pdf_files($files) {
+			require_once plugin_dir_path(__FILE__) . '../vendor/autoload.php';
+
+			try {
+				$merger = new Merger(new TcpdiDriver);
+				foreach($files as $file) {
+					$merger->addFile($file);
+				}
+				return $merger->merge();
+			} catch (\Exception $e) {
+				//TCPDI can't parse some PDFs (for example GLS labels with an empty FlateDecode content stream), so retry with mPDF/FPDI
+				$mpdf = new \Mpdf\Mpdf(array('mode' => 'c'));
+				foreach($files as $file) {
+					$pagecount = $mpdf->setSourceFile($file);
+					for ($i = 1; $i <= $pagecount; $i++) {
+						$label = $mpdf->ImportPage($i);
+						$size = $mpdf->getTemplateSize($label);
+						$mpdf->AddPageByArray(array(
+							'orientation' => $size['orientation'],
+							'sheet-size' => array($size['width'], $size['height']),
+						));
+						$mpdf->UseTemplate($label, 0, 0, $size['width'], $size['height']);
+					}
+				}
+				return $mpdf->Output('file.pdf', 'S');
+			}
+		}
+
 		public static function pdf_to_png_pdf($pdf) {
 			require_once plugin_dir_path(__FILE__) . '../vendor/autoload.php';
 
@@ -337,25 +366,24 @@ if ( ! class_exists( 'VP_Woo_Pont_Print', false ) ) :
 
 					//Just merge one by one
 					require_once plugin_dir_path(__FILE__) . '../vendor/autoload.php';
-					$merger = new Merger(new TcpdiDriver);
 
+					//Flatten the list of files
+					$files_to_merge = array();
 					foreach ($grouped_by_providers as $pdf_files) {
-						if(is_array($pdf_files)) {
-							foreach($pdf_files as $pdf_file) {
-								$merger->addFile($pdf_file);
-							}
-						} else {
-							$merger->addFile($pdf_files);
+						foreach((array) $pdf_files as $pdf_file) {
+							$files_to_merge[] = $pdf_file;
 						}
 					}
+
+					$merged_pdf = self::merge_pdf_files($files_to_merge);
 
 					//If we need to return a file
 					if($output == 'file') {
 						header("Content-type:application/pdf");
-						echo $merger->merge(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Binary PDF output.
+						echo $merged_pdf; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Binary PDF output.
 						exit();
 					} else {
-						return $merger->merge();
+						return $merged_pdf;
 					}
 
 				}

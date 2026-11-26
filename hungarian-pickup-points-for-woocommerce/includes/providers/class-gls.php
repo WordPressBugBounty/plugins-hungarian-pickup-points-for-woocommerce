@@ -588,7 +588,7 @@ class VP_Woo_Pont_GLS {
 				//Only if its in eastern europe region, otherwise the GLS API returns a simple A6 label anyway
 				$eastern_europe_gls_regions = ['HU', 'SK', 'CZ', 'HR', 'RO', 'SI', 'RS'];
 				if(in_array($parcel['DeliveryAddress']['CountryIsoCode'], $eastern_europe_gls_regions)) {
-					$pdf = VP_Woo_Pont_Print::crop_to_a6($pdf);
+					//$pdf = VP_Woo_Pont_Print::crop_to_a6($pdf);
 				}
 
 			}
