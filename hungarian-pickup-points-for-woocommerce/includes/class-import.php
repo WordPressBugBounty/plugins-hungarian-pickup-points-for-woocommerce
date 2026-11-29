@@ -42,15 +42,32 @@ if ( ! class_exists( 'VP_Woo_Pont_Import_Database', false ) ) :
 
 		//Make sure the hourly import is scheduled, or unscheduled if nothing needs it
 		public static function schedule_hourly_import() {
-			if(!function_exists('WC') || !WC()->queue()) return;
+			if(!function_exists('as_get_scheduled_actions')) return;
 
-			$is_scheduled = WC()->queue()->get_next( 'vp_woo_pont_hourly_import', array(), 'vp_woo_pont' );
+			//Runs on admin_init (heartbeat and ajax requests too), so only check every 10 minutes
+			if(get_transient('vp_woo_pont_hourly_import_checked')) return;
+			set_transient('vp_woo_pont_hourly_import_checked', 1, 10 * MINUTE_IN_SECONDS);
+
+			$hook = 'vp_woo_pont_hourly_import';
 			$providers = self::get_hourly_import_providers();
 
-			if(empty($providers) && $is_scheduled) {
-				WC()->queue()->cancel_all( 'vp_woo_pont_hourly_import' );
-			} else if(!empty($providers) && !$is_scheduled) {
-				WC()->queue()->schedule_recurring( time()+HOUR_IN_SECONDS, HOUR_IN_SECONDS, 'vp_woo_pont_hourly_import', array(), 'vp_woo_pont' );
+			//Only look at pending actions: a running one schedules its own next run when it finishes
+			//(WC()->queue()->get_next() returns null while the action is running, which caused duplicate schedules)
+			$pending = as_get_scheduled_actions(array(
+				'hook' => $hook,
+				'status' => 'pending',
+				'per_page' => 2,
+			), 'ids');
+
+			//Remove pending actions if nothing needs them, or if there are duplicates (created by earlier versions)
+			if(!empty($pending) && (empty($providers) || count($pending) > 1)) {
+				as_unschedule_all_actions($hook);
+				$pending = array();
+			}
+
+			//Unique: Action Scheduler skips this if an action with the same hook is already pending or running
+			if(!empty($providers) && empty($pending)) {
+				as_schedule_recurring_action( time()+HOUR_IN_SECONDS, HOUR_IN_SECONDS, $hook, array(), 'vp_woo_pont', true );
 			}
 		}
 

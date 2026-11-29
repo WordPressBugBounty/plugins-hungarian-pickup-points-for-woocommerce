@@ -4,7 +4,7 @@ Tags: gls, postapont, foxpost, packeta, dpd
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 4.3.3
+Stable tag: 4.3.4
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -57,8 +57,11 @@ With the PRO version you can also generate shipping labels, for home delivery or
 
 == Changelog ==
 
+4.3.4
+* Fix hourly scheduling import
+
 4.3.3
-* Fixed a fatal error when bulk printing GLS labels with the ShipItThermoPdf label size
+* Fixed a fatal error when bulk printing GLS labels with the ShipItThermoPdf size
 
 4.3.2
 * GLS label fix
