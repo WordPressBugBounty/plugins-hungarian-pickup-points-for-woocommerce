@@ -46,7 +46,7 @@ class VP_Woo_Pont_Kvikk {
 
 		//Categorized for tracking page
 		$this->package_statuses_tracking = array(
-			'shipped' => array('booked', 'sent', 'in_transit'),
+			'shipped' => array('sent', 'in_transit'),
 			'delivery' => array('ready_for_pickup', 'out_for_delivery'),
 			'delivered' => array('delivered'),
 			'errors' => array('failed', 'returned')

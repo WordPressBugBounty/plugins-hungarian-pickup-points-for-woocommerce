@@ -4,7 +4,7 @@ Tags: gls, postapont, foxpost, packeta, dpd
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 4.3.4
+Stable tag: 4.3.5
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -56,6 +56,9 @@ With the PRO version you can also generate shipping labels, for home delivery or
 2. Settings page
 
 == Changelog ==
+
+4.3.5
+* Kvikk tracking email fix
 
 4.3.4
 * Fix hourly scheduling import
