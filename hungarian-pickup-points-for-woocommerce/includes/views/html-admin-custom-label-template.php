@@ -14,7 +14,7 @@ $latest_orders = wc_get_orders( array('limit' => 1, 'return' => 'ids') );
 if($latest_orders) {
 	$latest_order_id = $latest_orders[0];
 }
-$preview_url = add_query_arg('vp_woo_pont_custom_label_preview', $latest_order_id, get_admin_url() );
+$preview_url = wp_nonce_url( add_query_arg('vp_woo_pont_custom_label_preview', $latest_order_id, get_admin_url() ), 'vp_woo_pont_custom_label_preview' );
 
 ?>
 

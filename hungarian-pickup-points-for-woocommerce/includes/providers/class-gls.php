@@ -911,7 +911,7 @@ class VP_Woo_Pont_GLS {
 		$html = wc_get_template_html('shipments-table.php', $label_data, false, VP_Woo_Pont::$plugin_path . '/templates/');
 
 		//Add the HTML content to the PDF document
-		$mpdf->WriteHTML($html);
+		$mpdf->WriteHTML(VP_Woo_Pont_Helpers::sanitize_pdf_html($html));
 
 		//Output the PDF document
 		$pdf = $mpdf->Output('', 'S');

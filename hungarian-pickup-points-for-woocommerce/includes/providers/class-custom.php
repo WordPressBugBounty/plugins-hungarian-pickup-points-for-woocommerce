@@ -145,7 +145,7 @@ class VP_Woo_Pont_Custom {
 		$html = apply_filters('vp_woo_pont_custom_label_mpdf_template', wc_get_template_html('order/custom-label.php', $label_data, false, VP_Woo_Pont::$plugin_path . '/templates/'), $data);
 
 		//Add the HTML content to the PDF document
-		$mpdf->WriteHTML($html);
+		$mpdf->WriteHTML(VP_Woo_Pont_Helpers::sanitize_pdf_html($html));
 
 		//Output the PDF document
 		$pdf = $mpdf->Output('', 'S');
@@ -263,9 +263,12 @@ class VP_Woo_Pont_Custom {
 	}
 
 	public function load_preview_template() {
-		if(!isset( $_GET['vp_woo_pont_custom_label_preview'] )) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Preview for shop managers, checked below.
+		if(!isset( $_GET['vp_woo_pont_custom_label_preview'] )) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only checks if this is a preview request, the nonce is checked below.
 			return;
 		}
+
+		//The preview link is opened from the settings page
+		check_admin_referer( 'vp_woo_pont_custom_label_preview' );
 
 		//Check for user role
 		if ( !current_user_can( 'edit_shop_orders' ) ) {
@@ -293,7 +296,7 @@ class VP_Woo_Pont_Custom {
 		$html = wc_get_template_html('order/custom-label.php', $label_data, false, VP_Woo_Pont::$plugin_path . '/templates/');
 
 		//Add the HTML content to the PDF document
-		$mpdf->WriteHTML($html);
+		$mpdf->WriteHTML(VP_Woo_Pont_Helpers::sanitize_pdf_html($html));
 
 		//Output the PDF document
 		$pdf = $mpdf->Output();

@@ -24,6 +24,13 @@ if ( ! class_exists( 'VP_Woo_Pont_Helpers', false ) ) :
 			return apply_filters('vp_woo_pont_get_option', $value, $key);
 		}
 
+		//mPDF marks its internal objects with the bytes BB A4 AC, which are the characters » ¤ ¬ in windows-1252 (used in core font mode).
+		//Customer data like an address could contain them, so remove the ¤ character, also in entity form, before the HTML goes to mPDF.
+		public static function sanitize_pdf_html($html) {
+			$html = str_replace("\u{00A4}", '', (string) $html);
+			return preg_replace('/&(curren|#0*164|#x0*a4);?/i', '', $html);
+		}
+
 		//Get IPN url
 		public function get_webhook_url($provider) {
 			$ipn_id = add_option( '_vp_woo_pont_'.$provider.'_webhook_url', wp_generate_password(27, false)); //this will only store it if doesn't exists yet

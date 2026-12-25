@@ -9102,7 +9102,7 @@ class Mpdf implements \Psr\Log\LoggerAwareInterface
 			$sp[$v[0]] = trim($v[1], Mpdf::OBJECT_IDENTIFIER);
 		}
 
-		return (unserialize($sp['objattr']));
+		return (unserialize($sp['objattr'], ['allowed_classes' => false])); // VP Woo Pont patch: no objects, customer text can contain the object marker
 	}
 
 	function inlineObject($type, $x, $y, $objattr, $Lmargin, $widthUsed, $maxWidth, $lineHeight, $paint = false, $is_table = false)
@@ -13637,7 +13637,7 @@ class Mpdf implements \Psr\Log\LoggerAwareInterface
 						$this->OTLdata = [];
 					} // TEXTAREA
 					else {
-						$objattr = unserialize($this->specialcontent);
+						$objattr = unserialize($this->specialcontent, ['allowed_classes' => false]); // VP Woo Pont patch: no objects, customer text can contain the object marker
 						$objattr['text'] = $e;
 						$objattr['OTLdata'] = $this->OTLdata;
 						$this->OTLdata = [];

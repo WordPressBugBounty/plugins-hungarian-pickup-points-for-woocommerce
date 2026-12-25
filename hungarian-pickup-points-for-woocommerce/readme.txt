@@ -4,7 +4,7 @@ Tags: gls, postapont, foxpost, packeta, dpd
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 4.3.6
+Stable tag: 4.3.7
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -56,6 +56,9 @@ With the PRO version you can also generate shipping labels, for home delivery or
 2. Settings page
 
 == Changelog ==
+
+4.3.7
+* Security fix: customer data in shipping label and shipment list PDFs can't create PHP objects in mPDF anymore, the custom label preview link requires a nonce
 
 4.3.6
 * The Kvikk map can be used on the classic checkout page too(you can use it even if you don't ship with Kvikk)
