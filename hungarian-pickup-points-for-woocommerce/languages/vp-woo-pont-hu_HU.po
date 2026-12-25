@@ -4893,3 +4893,27 @@ msgstr "Jelenleg nem elérhető!"
 #: index.php
 msgid "This pickup point is currently out of order and cannot be selected."
 msgstr "Ez a csomagpont jelenleg nem üzemel, ezért nem választható ki."
+
+msgid "External PDF converter"
+msgstr "Külső PDF konvertáló"
+
+msgid "Allow sending Foxpost labels to an external converter service, if the Imagick PHP extension is not available"
+msgstr "Foxpost címkék küldése külső konvertáló szolgáltatásnak, ha az Imagick PHP bővítmény nem elérhető"
+
+msgid "Imagick is not available on your server, so Foxpost labels are converted with the external service while this is enabled."
+msgstr "Az Imagick nem elérhető a szervereden, ezért amíg ez be van kapcsolva, a Foxpost címkéket a külső szolgáltatás konvertálja."
+
+msgid "Foxpost labels need to be converted before they can be merged for bulk printing. This is done with Imagick on your server. If Imagick is not available, the label PDF(including the customer name, address and phone number) is sent to an external Cloudflare Worker service operated by the plugin developer for the conversion. If you disable this, labels are still generated, but bulk printing of Foxpost labels might not work."
+msgstr "A Foxpost címkéket konvertálni kell, mielőtt a tömeges nyomtatáshoz egy fájlba lehetne fűzni őket. Ezt a szervereden az Imagick végzi. Ha az Imagick nem elérhető, a címke PDF-fájlja (benne a vásárló nevével, címével és telefonszámával) a konvertáláshoz egy külső, a bővítmény fejlesztője által üzemeltetett Cloudflare Worker szolgáltatáshoz kerül. Ha ezt kikapcsolod, a címkék továbbra is elkészülnek, de a Foxpost címkék tömeges nyomtatása nem biztos, hogy működni fog."
+
+msgid "Delete data on uninstall"
+msgstr "Adatok törlése a bővítmény törlésekor"
+
+msgid "If turned on, all settings, downloaded pickup point lists, scheduled actions and generated label PDF files are deleted when you delete the plugin. Order data is kept."
+msgstr "Ha be van kapcsolva, a bővítmény törlésekor minden beállítás, a letöltött átvételipont-listák, az ütemezett műveletek és a generált címke PDF-fájlok is törlődnek. A rendelések adatai megmaradnak."
+
+msgid "The selected pickup point was not found."
+msgstr "A kiválasztott átvételi pont nem található."
+
+msgid "Enter the Kvikk Map API key to use a modern, vectorized map. <a target=\"_blank\" href=\"https://support.kvikk.hu/docs/kvikk-map/introduction\">More Info</a>"
+msgstr "Add meg a Kvikk Map API kulcsot a modern, vektoros térkép használatához. <a target=\"_blank\" href=\"https://support.kvikk.hu/docs/kvikk-map/introduction\">További információk</a>"

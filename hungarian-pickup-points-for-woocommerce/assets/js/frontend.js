@@ -261,6 +261,18 @@ jQuery(document).ready(function($) {
 		},
 		show_modal: function() {
 
+			//Get available providers
+			var shipping_costs = $(this).data('shipping-costs');
+			if(!shipping_costs) shipping_costs = $(this).parent().data('shipping-costs');
+
+			//Use the Kvikk map if it supports all providers. The checkout block opens this modal only for providers the Kvikk map doesn't support.
+			if(!$(this).closest('.vp-woo-pont-block-select-button').length && vp_woo_pont_frontend.can_use_kvikk_map(shipping_costs)) {
+				vp_woo_pont_frontend.show_kvikk_map(shipping_costs);
+				return false;
+			}
+
+			vp_woo_pont_frontend.providers = shipping_costs;
+
 			//Show the overlay
 			vp_woo_pont_frontend.$overlay.addClass('show');
 
@@ -269,27 +281,12 @@ jQuery(document).ready(function($) {
 				vp_woo_pont_frontend.$modal.addClass('show');
 			}, 1);
 
-			//Get available providers
-			var shipping_costs = $(this).data('shipping-costs');
-			if(!shipping_costs) shipping_costs = $(this).parent().data('shipping-costs');
-			vp_woo_pont_frontend.providers = shipping_costs;
-
 			//Get notes
 			var notes = $(this).data('notes');
 			if(!notes) notes = $(this).parent().data('notes');
 			vp_woo_pont_frontend.notes = notes;
 
-			//Set country based on priority: billing_country > shipping_country > billing-country > default
-			var current_billing_country;
-			if($('#billing_country').length && $('#billing_country').val()) {
-				current_billing_country = $('#billing_country').val();
-			} else if($('#shipping_country').length && $('#shipping_country').val()) {
-				current_billing_country = $('#shipping_country').val();
-			} else if($('#billing-country').length && $('#billing-country').val()) {
-				current_billing_country = $('#billing-country').val();
-			} else {
-				current_billing_country = vp_woo_pont_frontend_params.default_country || 'HU';
-			}
+			var current_billing_country = vp_woo_pont_frontend.get_current_country();
 
 			//Setup provider filter
 			vp_woo_pont_frontend.setup_provider_filters(vp_woo_pont_frontend.providers, current_billing_country);
@@ -364,6 +361,92 @@ jQuery(document).ready(function($) {
 
 			$( document.body ).removeClass('vp-woo-pont-modal-visible');
 
+		},
+		//Country based on priority: billing_country > shipping_country > billing-country > default
+		get_current_country: function() {
+			if($('#billing_country').length && $('#billing_country').val()) {
+				return $('#billing_country').val();
+			} else if($('#shipping_country').length && $('#shipping_country').val()) {
+				return $('#shipping_country').val();
+			} else if($('#billing-country').length && $('#billing-country').val()) {
+				return $('#billing-country').val();
+			}
+			return vp_woo_pont_frontend_params.default_country || 'HU';
+		},
+		is_kvikk_map_supported: function(provider) {
+			//Only Z-Pont and Z-BOX of the Packeta providers are on the Kvikk map
+			return !(provider.indexOf('packeta') === 0 && provider !== 'packeta_zbox' && provider !== 'packeta_zpont');
+		},
+		can_use_kvikk_map: function(providers) {
+			if(!vp_woo_pont_frontend_params.kvikk_map_api_key || typeof window.kvikkMapWidget === 'undefined' || !providers) {
+				return false;
+			}
+			var provider_ids = Object.keys(providers);
+			return provider_ids.length > 0 && provider_ids.every(vp_woo_pont_frontend.is_kvikk_map_supported);
+		},
+		show_kvikk_map: function(providers) {
+			var country = vp_woo_pont_frontend.get_current_country();
+			var config = {
+				apiKey: vp_woo_pont_frontend_params.kvikk_map_api_key,
+				currency: vp_woo_pont_frontend_params.currency || 'HUF',
+				language: document.documentElement.getAttribute('lang') || 'hu',
+				callback: function(point) {
+					//Find the local provider id of the selected point
+					var courier = (point.courier == 'mpl') ? 'postapont' : point.courier;
+					var provider = '';
+					Object.keys(providers).forEach(function(local_provider) {
+						if(local_provider.includes(courier+'_'+point.type) || local_provider == 'kvikk_'+point.courier+'_'+point.type) {
+							provider = local_provider;
+						}
+					});
+
+					if(provider) {
+						vp_woo_pont_frontend.save_pickup_point({
+							provider: provider,
+							id: point.id,
+							country: point.country || 'HU'
+						});
+					}
+				},
+				customPoints: [],
+				defaultPosition: {
+					postalCode: $('#shipping_postcode').val() || $('#billing_postcode').val() || ''
+				},
+				couriers: [],
+				color: {
+					primary: vp_woo_pont_frontend_params.primary_color,
+					text: vp_woo_pont_frontend_params.text_color
+				}
+			};
+
+			//Custom points
+			if(providers.custom && Array.isArray(vp_woo_pont_frontend_params.custom_points)) {
+				vp_woo_pont_frontend_params.custom_points.forEach(function(custom_point) {
+					var point = $.extend({}, custom_point);
+					point.lat = parseFloat(point.lat);
+					point.lon = parseFloat(point.lon);
+					point.courier = 'custom';
+					point.type = 'custom';
+					config.customPoints.push(point);
+				});
+			}
+
+			//Couriers with prices
+			Object.keys(providers).forEach(function(provider) {
+				if(provider == 'custom') return; //Custom points have no courier on the map
+				var cost = providers[provider];
+				var courier_and_type = provider.replace('kvikk_', '').split('_');
+				var courier = (courier_and_type[0] == 'postapont') ? 'mpl' : courier_and_type[0];
+				var price = {};
+				price[country.toLowerCase()] = vp_woo_pont_frontend_params.prices_including_tax ? cost.gross : cost.net;
+				config.couriers.push({
+					courier: courier,
+					type: courier_and_type[1],
+					price: price
+				});
+			});
+
+			window.kvikkMapWidget.open(config);
 		},
 		init_map: function() {
 
@@ -982,24 +1065,25 @@ jQuery(document).ready(function($) {
 				return false;
 			}
 
-			var provider = $item.data('provider');
-			var id = $item.data('id');
-			var page = 'checkout';
-			var security = ''
-			var ajax_url = '';
-			if($('body').hasClass('woocommerce-cart')) page = 'cart';
+			vp_woo_pont_frontend.save_pickup_point({
+				provider: $item.data('provider'),
+				id: $item.data('id'),
+				country: $item.data('country')
+			}, $item);
 
-			//Set based on page
-			ajax_url = vp_woo_pont_frontend_params.wc_ajax_url.toString().replace( '%%endpoint%%', 'vp_woo_pont_select' );
-			security = vp_woo_pont_frontend_params.nonce;
+			return false;
+		},
+		//Save the selected point in the session. $item is the sidebar item of the map, if selected there.
+		save_pickup_point: function(point, $item) {
 
 			//Create reuqest
+			var ajax_url = vp_woo_pont_frontend_params.wc_ajax_url.toString().replace( '%%endpoint%%', 'vp_woo_pont_select' );
 			var data = {
 				action: 'vp_woo_pont_select',
-				security: security,
-				provider: provider,
-				id: id,
-				country: $item.data('country')
+				security: vp_woo_pont_frontend_params.nonce,
+				provider: point.provider,
+				id: point.id,
+				country: point.country
 			};
 
 			//If its a my account page
@@ -1008,25 +1092,29 @@ jQuery(document).ready(function($) {
 			}
 
 			//Loading indicator animaiton
-			$item.addClass( 'processing' );	
-			if ($.fn.block) {	
-				$item.block({
-					message: null,
-					overlayCSS: {
-						background: '#fff',
-						opacity: 0.6
-					}
-				});
+			if($item) {
+				$item.addClass( 'processing' );
+				if ($.fn.block) {
+					$item.block({
+						message: null,
+						overlayCSS: {
+							background: '#fff',
+							opacity: 0.6
+						}
+					});
+				}
 			}
 
 			//Make ajax request
 			$.post(ajax_url, data, function(response) {
 
 				//Remove loading indicator
-				if ($.fn.block) {
-					$item.unblock();
+				if($item) {
+					if ($.fn.block) {
+						$item.unblock();
+					}
+					$item.removeClass('processing');
 				}
-				$item.removeClass('processing');
 
 				//TODO handle error
 				if(response.success) {
@@ -1060,13 +1148,9 @@ jQuery(document).ready(function($) {
 						$('.vp-woo-pont-review-order-selected i').addClass('vp-woo-pont-provider-icon-'+response.data.point.provider);
 					}
 
-				} else {
-
 				}
 
 			});
-
-			return false;
 		},
 		on_cart_updated: function() {
 			var selected_method = $('.cart_totals .shipping_method:checked').val();

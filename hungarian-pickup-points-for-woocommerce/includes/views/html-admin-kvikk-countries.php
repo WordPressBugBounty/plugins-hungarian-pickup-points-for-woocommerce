@@ -64,7 +64,7 @@ if(count($courier_details['couriers']) > 0) {
                                     <label>
                                         <input type="checkbox" class="select-all-column" data-column="<?php echo esc_attr($type_key); ?>">
                                         <i class="vp-woo-pont-provider-icon vp-woo-pont-provider-icon-<?php echo esc_attr($type_key); ?>"></i>
-                                        <span><?php echo esc_html(VP_Woo_Pont_Helpers::get_provider_name($type_key, true)); ?></span>
+                                        <span><?php echo esc_html(VP_Woo_Pont_Helpers::get_provider_name('kvikk_'.$type_key, true)); ?></span>
                                     </label>
                                 </th>
                             <?php endforeach; ?>

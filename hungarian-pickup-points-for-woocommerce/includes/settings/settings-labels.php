@@ -112,6 +112,13 @@ $settings = array(
 		'desc_tip' => __( 'If turned on, the data sent to the provider during when createing a label will be logged in WooCommerce / Status / Logs. Can be used to debug issues.', 'vp-woo-pont' ),
 	),
 	array(
+		'title' => __( 'Delete data on uninstall', 'vp-woo-pont' ),
+		'type' => 'checkbox',
+		'id' => 'uninstall',
+		'desc' => __('Enable', 'vp-woo-pont'),
+		'desc_tip' => __( 'If turned on, all settings, downloaded pickup point lists, scheduled actions and generated label PDF files are deleted when you delete the plugin. Order data is kept.', 'vp-woo-pont' ),
+	),
+	array(
 		'title'    => __( 'Create a ZIP file', 'vp-woo-pont' ),
 		'type'     => 'checkbox',
 		'disabled' => (!class_exists('ZipArchive')),

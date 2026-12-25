@@ -138,6 +138,14 @@ class VP_Woo_Pont_Foxpost {
 				'id' => 'foxpost_packeta_support'
 			),
 			array(
+				'title'    => __( 'External PDF converter', 'vp-woo-pont' ),
+				'type'     => 'checkbox',
+				'default'  => 'yes',
+				'desc' => __('Allow sending Foxpost labels to an external converter service, if the Imagick PHP extension is not available', 'vp-woo-pont').((extension_loaded('imagick') && class_exists('Imagick')) ? '' : '<br><span class="vp-woo-pont-settings-error"><span class="dashicons dashicons-warning"></span> '.__('Imagick is not available on your server, so Foxpost labels are converted with the external service while this is enabled.', 'vp-woo-pont').'</span>'),
+				'desc_tip' => __('Foxpost labels need to be converted before they can be merged for bulk printing. This is done with Imagick on your server. If Imagick is not available, the label PDF(including the customer name, address and phone number) is sent to an external Cloudflare Worker service operated by the plugin developer for the conversion. If you disable this, labels are still generated, but bulk printing of Foxpost labels might not work.', 'vp-woo-pont'),
+				'id' => 'foxpost_external_pdf_converter'
+			),
+			array(
 				'type' => 'sectionend'
 			)
 		);
@@ -262,6 +270,7 @@ class VP_Woo_Pont_Foxpost {
 		$pdf_file = VP_Woo_Pont_Labels::get_pdf_file_path('foxpost', $data['order_id']);
 		$imagick_processed = false;
 		$needs_convert = apply_filters('vp_woo_pont_convert_foxpost_pdf_for_bulk_printing', true);
+		$external_convert_allowed = apply_filters('vp_woo_pont_convert_foxpost_pdf_with_external_service', VP_Woo_Pont_Helpers::get_option('foxpost_external_pdf_converter', 'yes') == 'yes');
 
 		//Convert to PNG(fix for v1.6 PDF parsing issue)
 		if (extension_loaded('imagick') && class_exists('Imagick') && $needs_convert && apply_filters('vp_woo_pont_convert_foxpost_pdf_with_imagick', true)) {
@@ -275,7 +284,7 @@ class VP_Woo_Pont_Foxpost {
 		} 
 
 		//If not supported, use a cloudflare worker to convert the PDF to a version we can process
-		if(!$imagick_processed && $needs_convert) {
+		if(!$imagick_processed && $needs_convert && $external_convert_allowed) {
 
 			//If not supported, use a cloudflare worker to convert the PDF to a version we can process
 			//Submit the PDF to an external service which returns it as a modified PDF file(base64)
@@ -290,7 +299,7 @@ class VP_Woo_Pont_Foxpost {
 
 			// Check for errors
 			if (is_wp_error($cf_worker_response)) {
-				VP_Woo_Pont()->log_error_messages($response, 'foxpost-external-service');
+				VP_Woo_Pont()->log_error_messages($cf_worker_response, 'foxpost-external-service');
 				return new WP_Error('external_service_error', __('Failed to submit the PDF to the external service.', 'vp-woo-pont'));
 			}
 
@@ -304,8 +313,8 @@ class VP_Woo_Pont_Foxpost {
 				return new WP_Error('external_service_error', __('The external service returned an error.', 'vp-woo-pont'));
 			}
 
-			// Process the response (if needed)
-			VP_Woo_Pont()->log_debug_messages($cf_worker_response_body, 'foxpost-external-service');
+			// Log only the size, the response is the label itself with the customer's details
+			VP_Woo_Pont()->log_debug_messages(array('response_size' => strlen($cf_worker_response_body)), 'foxpost-external-service');
 
 			// Save the modified PDF (if the service returns a modified PDF)
 			if (!empty($cf_worker_response_body)) {

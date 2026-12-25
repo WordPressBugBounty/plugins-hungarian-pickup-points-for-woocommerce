@@ -9,16 +9,16 @@ if ( ! class_exists( 'VP_Woo_Pont_Helpers', false ) ) :
 	class VP_Woo_Pont_Helpers {
 
 		//Get options stored
+		//Settings are stored as vp_woo_pont_{key}, the shipping method's own settings in woocommerce_vp_pont_settings
 		public static function get_option($key, $default = '') {
+			$option_name = (strpos($key, 'vp_woo_pont_') === 0) ? $key : 'vp_woo_pont_'.$key;
 			$settings = get_option( 'woocommerce_vp_pont_settings', null );
 			$value = $default;
 
-			if(get_option('vp_woo_pont_'.$key)) {
-				$value = get_option('vp_woo_pont_'.$key);
+			if($option_value = get_option($option_name)) {
+				$value = $option_value;
 			} else if($settings && isset($settings[$key]) && !empty($settings[$key])) {
 				$value = $settings[$key];
-			} else if(get_option($key)) {
-				$value = get_option($key);
 			}
 
 			return apply_filters('vp_woo_pont_get_option', $value, $key);
@@ -244,11 +244,11 @@ if ( ! class_exists( 'VP_Woo_Pont_Helpers', false ) ) :
 				$width  = $product->get_width();
 				$height = $product->get_height();
 
-				// Calculations a item level
-				if($length && $width && $height) {
-					$sides[] = $length;
-					$sides[] = $width;
-					$sides[] = $height;
+				// Use every side that is set, even if another one is missing or zero
+				foreach(array($length, $width, $height) as $side) {
+					if(is_numeric($side) && (float) $side > 0) {
+						$sides[] = (float) $side;
+					}
 				}
 			}
 
@@ -428,6 +428,24 @@ if ( ! class_exists( 'VP_Woo_Pont_Helpers', false ) ) :
 			return apply_filters( 'vp_woo_pont_provider_costs', $provider_costs, $cart_details);
 		}
 
+		//Check if a provider is enabled in the settings
+		public static function is_provider_enabled($provider) {
+			$enabled_providers = get_option('vp_woo_pont_enabled_providers', array());
+			return is_array($enabled_providers) && in_array($provider, $enabled_providers, true);
+		}
+
+		//Check if a point of this provider can be selected: the provider is enabled, and it has a calculated price for the current cart(hidden providers, like the ones with a -1 price, are not included)
+		public static function is_provider_selectable($provider, $check_cost = true) {
+			$selectable = self::is_provider_enabled($provider);
+
+			if($selectable && $check_cost && WC()->cart) {
+				$shipping_costs = self::calculate_shipping_costs();
+				$selectable = isset($shipping_costs[$provider]);
+			}
+
+			return apply_filters('vp_woo_pont_is_provider_selectable', $selectable, $provider, $check_cost);
+		}
+
 		public static function get_shipping_cost() {
 			$shipping_cost = array();
 
@@ -479,10 +497,11 @@ if ( ! class_exists( 'VP_Woo_Pont_Helpers', false ) ) :
 		public static function pricing_has_payment_method_condition() {
 			$costs = get_option('vp_woo_pont_pricing');
 			$has_payment_method_condition = false;
+			if(!is_array($costs)) return false;
 			foreach ($costs as $cost_id => $cost) {
 
 				//Check for conditions if needed
-				if($cost['conditional']) {
+				if(!empty($cost['conditional']) && !empty($cost['conditions']) && is_array($cost['conditions'])) {
 					foreach ($cost['conditions'] as $condition_id => $condition) {
 						if($condition['category'] == 'payment_method') {
 							$has_payment_method_condition = true;
@@ -559,33 +578,71 @@ if ( ! class_exists( 'VP_Woo_Pont_Helpers', false ) ) :
 		//Currency converter
 		//Query MNB for new rates
 		public static function convert_currency($from, $to, $amount) {
-			$transient_name = 'vp_woo_pont_currency_rate_'.strtolower($to);
+			if($from == $to) return $amount;
+
+			//The rate we need from MNB(rates are in HUF)
+			$compare = $to;
+			if($from != 'HUF') $compare = $from;
+
+			$transient_name = 'vp_woo_pont_currency_rate_'.strtolower($compare);
 			$exchange_rate = get_transient( $transient_name );
 			if(!$exchange_rate) {
-				$client = new SoapClient("http://www.mnb.hu/arfolyamok.asmx?wsdl");
-				$soap_response = $client->GetCurrentExchangeRates()->GetCurrentExchangeRatesResult;
-				$xml = simplexml_load_string($soap_response);
+				$exchange_rate = self::get_mnb_exchange_rate($compare);
 
-				$compare = $to;
-				if($from != 'HUF') $compare = $from;
-				foreach($xml->Day->Rate as $rate) {
-					$attributes = $rate->attributes();
-					if((string)$attributes->curr == $compare) {
-						$exchange_rate = (string) $rate;
-						$exchange_rate = str_replace(',','.',$exchange_rate);
-						set_transient( $transient_name, $exchange_rate, 60*60*12 );
-					}
+				if($exchange_rate) {
+					set_transient( $transient_name, $exchange_rate, 60*60*12 );
+					update_option( '_vp_woo_pont_currency_rate_last_'.strtolower($compare), $exchange_rate, false );
+				} else {
+					//If MNB is not available, use the last known rate
+					$exchange_rate = get_option( '_vp_woo_pont_currency_rate_last_'.strtolower($compare) );
 				}
 			}
 
 			//Just to revent possible errors
-			if(empty($exchange_rate)) $exchange_rate = 1;
+			if(empty($exchange_rate) || !is_numeric($exchange_rate)) $exchange_rate = 1;
 
 			if($from != 'HUF') {
 				return $amount*$exchange_rate;
 			}
 
 			return $amount/$exchange_rate;
+		}
+
+		//Query the current exchange rate of a currency from MNB, returns false on error
+		public static function get_mnb_exchange_rate($currency) {
+			if(!class_exists('SoapClient')) {
+				VP_Woo_Pont()->log_error_messages('The SOAP PHP extension is not available, unable to query the exchange rates', 'mnb-exchange-rate');
+				return false;
+			}
+
+			try {
+				$client = new SoapClient('https://www.mnb.hu/arfolyamok.asmx?wsdl', array(
+					'connection_timeout' => 10,
+					'exceptions' => true
+				));
+				$soap_response = $client->GetCurrentExchangeRates()->GetCurrentExchangeRatesResult;
+				$xml = simplexml_load_string($soap_response);
+				if(!$xml || !isset($xml->Day->Rate)) {
+					return false;
+				}
+
+				foreach($xml->Day->Rate as $rate) {
+					$attributes = $rate->attributes();
+					if((string)$attributes->curr == $currency) {
+						$exchange_rate = str_replace(',', '.', (string) $rate);
+
+						//Some rates are for multiple units(for example 100 JPY)
+						$unit = isset($attributes->unit) ? (float) $attributes->unit : 1;
+						if(is_numeric($exchange_rate) && $unit > 0) {
+							return (float) $exchange_rate / $unit;
+						}
+					}
+				}
+			} catch (\Throwable $e) {
+				VP_Woo_Pont()->log_error_messages($e->getMessage(), 'mnb-exchange-rate');
+			}
+
+			return false;
 		}
 
 		//Get provider from order
@@ -1336,7 +1393,8 @@ if ( ! class_exists( 'VP_Woo_Pont_Helpers', false ) ) :
 				$max = floatval($range['max']);
 				
 				// Check if weight falls within this range
-				if ($weight > $min && $weight <= $max) {
+				//A cart without weight(products without a weight set) falls in the first range that starts from 0
+				if (($weight > $min || ($weight <= 0 && $min <= 0)) && $weight <= $max) {
 					return floatval($range['cost']);
 				}
 			}

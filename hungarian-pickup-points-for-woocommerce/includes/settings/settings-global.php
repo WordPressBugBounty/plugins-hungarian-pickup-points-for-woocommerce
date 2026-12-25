@@ -91,7 +91,7 @@ $settings = array(
 		'type' => 'text',
 		'title' => __( 'Kvikk Map API Key(beta)', 'vp-woo-pont' ),
 		'label' => __( 'Enable', 'vp-woo-pont' ),
-		'description' => __('Enter the Kvikk Map API key to use a modern, vectorized map. Only works with Checkout Blocks. <a target="_blank" href="https://support.kvikk.hu/docs/kvikk-map/introduction">More Info</a>', 'vp-woo-pont')
+		'description' => __('Enter the Kvikk Map API key to use a modern, vectorized map. <a target="_blank" href="https://support.kvikk.hu/docs/kvikk-map/introduction">More Info</a>', 'vp-woo-pont')
 	),
 	'hide_state_field' => array(
 		'title'    => __( 'State field', 'vp-woo-pont' ),

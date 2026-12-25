@@ -132,6 +132,12 @@
   background-image: url(../images/icon-dhl.svg); }
 .vp-woo-pont-provider-icon-famafutar {
   background-image: url(../images/icon-famafutar.svg); }
+.vp-woo-pont-provider-icon-ups {
+  background-image: url(../images/icon-ups.svg); }
+.vp-woo-pont-provider-icon-ups_locker {
+  background-image: url(../images/icon-ups.svg); }
+.vp-woo-pont-provider-icon-ups_shop {
+  background-image: url(../images/icon-ups.svg); }
 .vp-woo-pont-provider-icon-kvikk {
   background-image: url(../images/icon-kvikk.svg); }
 .vp-woo-pont-provider-icon-kvikk_packeta {
@@ -178,6 +184,12 @@
   background-image: url(../images/icon-easybox.svg); }
 .vp-woo-pont-provider-icon-kvikk_sameday_pickpackpont {
   background-image: url(../images/icon-sameday-pickpackpont.svg); }
+.vp-woo-pont-provider-icon-kvikk_ups {
+  background-image: url(../images/icon-ups.svg); }
+.vp-woo-pont-provider-icon-kvikk_ups_locker {
+  background-image: url(../images/icon-ups.svg); }
+.vp-woo-pont-provider-icon-kvikk_ups_shop {
+  background-image: url(../images/icon-ups.svg); }
 .vp-woo-pont-provider-icon-packeta_33777, .vp-woo-pont-provider-icon-packeta_35369, .vp-woo-pont-provider-icon-packeta_20409, .vp-woo-pont-provider-icon-packeta_35319 {
   background-image: url(../images/icon-boxnow.svg); }
 .vp-woo-pont-provider-icon-packeta_25989, .vp-woo-pont-provider-icon-packeta_25985, .vp-woo-pont-provider-icon-packeta_25992, .vp-woo-pont-provider-icon-packeta_25988, .vp-woo-pont-provider-icon-packeta_25990, .vp-woo-pont-provider-icon-packeta_25987 {
@@ -325,6 +337,18 @@
   background-size: 100% !important; }
 .wp-admin .vp-woo-pont-provider-icon-kvikk_sameday_pickpackpont {
   background-image: url(../images/icon-kvikk-sameday-pickpackpont.svg);
+  width: 72px !important;
+  background-size: 100% !important; }
+.wp-admin .vp-woo-pont-provider-icon-kvikk_ups {
+  background-image: url(../images/icon-kvikk-ups.svg);
+  width: 72px !important;
+  background-size: 100% !important; }
+.wp-admin .vp-woo-pont-provider-icon-kvikk_ups_locker {
+  background-image: url(../images/icon-kvikk-ups.svg);
+  width: 72px !important;
+  background-size: 100% !important; }
+.wp-admin .vp-woo-pont-provider-icon-kvikk_ups_shop {
+  background-image: url(../images/icon-kvikk-ups.svg);
   width: 72px !important;
   background-size: 100% !important; }
 

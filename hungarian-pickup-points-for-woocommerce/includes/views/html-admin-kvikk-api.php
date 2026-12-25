@@ -35,7 +35,9 @@ $courier_details = get_option('vp_woo_pont_kvikk_courier_details', array('courie
                 <?php foreach($courier_details['couriers'] as $courier): ?>
                     <div class="vp-woo-pont-kvikk-api-key-results-courier <?php if($courier['status'] == 'active'): ?>active<?php endif; ?>">
                         <strong><?php echo esc_html($courier['name']); ?></strong>
-                        <span><?php echo esc_html($courier['note']); ?></span>
+                        <?php if(isset($courier['note'])): ?>
+                            <span><?php echo esc_html($courier['note']); ?></span>
+                        <?php endif; ?>
                         <?php if($courier['status'] == 'active'): ?><span class="dashicons dashicons-yes-alt"></span><?php endif; ?>
                     </div>
                 <?php endforeach; ?>

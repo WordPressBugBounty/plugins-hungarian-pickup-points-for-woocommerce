@@ -2,9 +2,9 @@
 Contributors: passatgt
 Tags: gls, postapont, foxpost, packeta, dpd
 Requires at least: 6.5
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 4.3.5
+Stable tag: 4.3.6
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -56,6 +56,25 @@ With the PRO version you can also generate shipping labels, for home delivery or
 2. Settings page
 
 == Changelog ==
+
+4.3.6
+* The Kvikk map can be used on the classic checkout page too(you can use it even if you don't ship with Kvikk)
+* Checkout block: pickup points of disabled providers, or providers without a price can't be selected anymore
+* Fewer database queries on every page load, settings are no longer read from old option names without the vp_woo_pont_ prefix
+* Kvikk UPS options
+* Pickup point lists are only downloaded for enabled providers, and a newly enabled provider's list is downloaded right away
+* Pickup point import: HTTP errors are handled, the previous list is kept if the download fails, files are written atomically
+* Fixed a fatal error during the Foxpost import if a point had no opening hours
+* The Kvikk map script is only loaded if the Kvikk map is used
+* New option to disable the external PDF converter for Foxpost labels
+* Passwords and API keys are hidden in the debug logs
+* Exchange rates: HTTPS, error handling, the last known rate is used if MNB is not available, fixed rates for currencies quoted per 100 units
+* Fixed the weekly license check scheduled action
+* Weight based pricing works for carts without weight
+* New option to delete all plugin data on uninstall, scheduled actions are removed on deactivation
+* Settings export and import requires the manage_woocommerce capability
+* Minor PHP warning fixes
+* Compatibility marked with WP 7.2 & WC 11.4
 
 4.3.5
 * Kvikk tracking email fix

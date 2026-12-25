@@ -7,11 +7,11 @@ Author: Viszt Péter
 Author URI: https://visztpeter.me
 Text Domain: vp-woo-pont
 Domain Path: /languages/
-Version: 4.3.5
+Version: 4.3.6
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 WC requires at least: 7.0
-WC tested up to: 11.0.1
+WC tested up to: 11.4.1
 Requires Plugins: woocommerce
 */
 
@@ -63,6 +63,9 @@ class VP_Woo_Pont {
 		//Register activation hook
 		register_activation_hook( __FILE__, array( $this, 'on_activate') );
 
+		//Register deactivation hook
+		register_deactivation_hook( __FILE__, array( $this, 'on_deactivate') );
+
 		//Runs when plugin is successfully activated
 		add_action( 'activated_plugin', array( $this, 'on_activate_success') );
 
@@ -70,7 +73,7 @@ class VP_Woo_Pont {
 		self::$plugin_prefix = 'vp_woo_pont';
 		self::$plugin_basename = plugin_basename(__FILE__);
 		self::$plugin_path = trailingslashit(dirname(__FILE__));
-		self::$version = '4.3.5';
+		self::$version = '4.3.6';
 		self::$plugin_url = plugin_dir_url(self::$plugin_basename);
 
 		//Checkout Block Compat
@@ -214,6 +217,23 @@ class VP_Woo_Pont {
 	}
 
 	//When plugin is activated
+	//Remove the recurring scheduled actions, so they don't stay in the queue while the plugin is inactive
+	//Per-order tracking updates are kept, so they continue when the plugin is activated again
+	public function on_deactivate() {
+		if(!function_exists('as_unschedule_all_actions')) return;
+
+		$hooks = array('vp_woo_pont_hourly_import', 'vp_woo_pont_pro_key_check');
+		foreach (VP_Woo_Pont_Import_Database::get_pont_types() as $pont_type) {
+			$hooks[] = 'vp_woo_pont_update_'.$pont_type.'_list';
+		}
+
+		foreach ($hooks as $hook) {
+			as_unschedule_all_actions($hook);
+		}
+
+		delete_transient('vp_woo_pont_hourly_import_checked');
+	}
+
 	public function on_activate() {
 		$upload_dir = wp_upload_dir();
 
@@ -247,6 +267,11 @@ class VP_Woo_Pont {
 		//If plugin is reinstall while it was already installed once, re-run the import
 		if($version && $version == self::$version) {
 			VP_Woo_Pont_Import_Database::schedule_actions();
+		}
+
+		//Restore the weekly license check, it was removed on deactivation
+		if(class_exists('VP_Woo_Pont_Pro') && VP_Woo_Pont_Pro::get_license_key() && function_exists('as_has_scheduled_action') && !as_has_scheduled_action('vp_woo_pont_pro_key_check')) {
+			as_schedule_recurring_action( time()+WEEK_IN_SECONDS, WEEK_IN_SECONDS, 'vp_woo_pont_pro_key_check', array(), 'vp_woo_pont' );
 		}
 
 		//Create table related to MPL
@@ -400,6 +425,7 @@ class VP_Woo_Pont {
 		if(is_checkout() || $show_in_cart || is_account_page()) {
 			wp_enqueue_style( 'vp_woo_pont_frontend_css', plugins_url( '/assets/css/frontend.css',__FILE__ ), array(), VP_Woo_Pont::$version );
 			wp_enqueue_script( 'vp_woo_pont_frontend_js', plugins_url( '/assets/js/frontend.min.js',__FILE__ ), array('jquery'), VP_Woo_Pont::$version );
+			$styles = VP_Woo_Pont_Helpers::get_option('vp_woo_pont_styles', array());
 			$vp_woo_pont_local = array(
 				'files' => VP_Woo_Pont_Helpers::get_json_files(),
 				'custom_points' => VP_Woo_Pont_Helpers::get_option('vp_woo_pont_points'),
@@ -415,10 +441,19 @@ class VP_Woo_Pont {
 				'db_url' => $download_folders['url'],
 				'features' => VP_Woo_Pont_Helpers::get_enabled_features(),
 				'kvikk_map_api_key' => VP_Woo_Pont_Helpers::get_option('kvikk_map_api_key', ''),
+				'primary_color' => isset($styles['primary_color']) ? $styles['primary_color'] : '#2471B1',
+				'text_color' => isset($styles['text_color']) ? $styles['text_color'] : '#838383',
+				'currency' => get_woocommerce_currency(),
 				'default_country' => WC()->customer && WC()->customer->get_billing_country() ? WC()->customer->get_billing_country() : WC()->countries->get_base_country()
 			);
 
 			wp_localize_script( 'vp_woo_pont_frontend_js', 'vp_woo_pont_frontend_params', apply_filters('vp_woo_pont_frontend_params', $vp_woo_pont_local) );
+
+			//Kvikk Map script, only if the Kvikk map is used(it needs an API key)
+			if($vp_woo_pont_local['kvikk_map_api_key']) {
+				wp_register_script_module('vp-woo-pont-kvikk-map-widget', 'https://cdn.kvikk.hu/map/kvikkMapWidget.js', [], '1.5');
+				wp_enqueue_script_module('vp-woo-pont-kvikk-map-widget');
+			}
 
 		}
 
@@ -493,7 +528,7 @@ class VP_Woo_Pont {
 
 		//If vp_pont is chosen
 		$is_vp_pont_selected = false;
-		foreach ($chosen_methods as $chosen_method) {
+		foreach ((array) $chosen_methods as $chosen_method) {
 			if(strpos($chosen_method, 'vp_pont') !== false) {
 				$is_vp_pont_selected = true;
 			}
@@ -647,6 +682,11 @@ class VP_Woo_Pont {
 
 		//Get point data
 		$point = $this->find_point_info($provider, $id, $country);
+
+		//Points of disabled providers, or providers without a price can't be selected(on the my account page there is no cart, so only check if its enabled)
+		if($point && !VP_Woo_Pont_Helpers::is_provider_selectable($point['provider'], !isset($_POST['account']))) {
+			wp_send_json_error();
+		}
 
 		//Out of order points can't be selected
 		if($point && VP_Woo_Pont_Helpers::is_point_out_of_order($point)) {
@@ -835,7 +875,7 @@ class VP_Woo_Pont {
 	  	$vp_pont_chosen = false;
 
 		//Check if at least one of the shipping methods are vp_pont
-		foreach ($chosen_methods as $method) {
+		foreach ((array) $chosen_methods as $method) {
 			if (strpos($method, 'vp_pont') !== false) {
 				$vp_pont_chosen = true;
 				break;
@@ -863,9 +903,8 @@ class VP_Woo_Pont {
 
 		//Check if the point selected is valid
 		if($vp_pont_chosen && $selected_pont) {
-			$enabled_providers = VP_Woo_Pont_Helpers::get_option('vp_woo_pont_enabled_providers');
-			$provider = $selected_pont['provider'];
-			if(!in_array($provider, $enabled_providers)) {
+			$provider = isset($selected_pont['provider']) ? $selected_pont['provider'] : '';
+			if(!VP_Woo_Pont_Helpers::is_provider_selectable($provider)) {
 				$errors->add( 'validation', apply_filters('vp_woo_pont_required_pont_message', esc_html__( 'Please select a pick-up point or choose a different shipping method.', 'vp-woo-pont'), $fields) );
 			}	
 		}
@@ -895,7 +934,7 @@ class VP_Woo_Pont {
 		//If we have a pont selected, that means we need to save it
 		$chosen_methods = WC()->session->get( 'chosen_shipping_methods' );
 		$selected_pont = WC()->session->get( 'selected_vp_pont' );
-		$chosen_method = $chosen_methods[0];
+		$chosen_method = (is_array($chosen_methods) && !empty($chosen_methods[0])) ? (string) $chosen_methods[0] : '';
 
 		//If shipping is vp_pont and a pont was selected, save its data as the shipping address(and some custom meta too)
 		if(strpos($chosen_method, 'vp_pont') !== false && $selected_pont) {
@@ -960,9 +999,9 @@ class VP_Woo_Pont {
 		//And save the order
 		$order->save();
 
-		//If user was logged in, remove the shipping address from the account
+		//If user was logged in, remove the shipping address from the account, because WooCommerce would save the pickup point's address as the customer's own shipping address
 		$customer_id = $order->get_customer_id();
-		if( ! empty($customer_id) && $customer_id != 0) {
+		if( ! empty($customer_id) && $customer_id != 0 && apply_filters('vp_woo_pont_remove_customer_shipping_address', true, $customer_id, $order, $point)) {
 			$user = new WP_User($customer_id);
 			if ( in_array( 'customer', (array) $user->roles ) ) {
 				delete_user_meta( $customer_id, 'shipping_address_1' );
@@ -1035,6 +1074,13 @@ class VP_Woo_Pont {
 
 		//Get point data
 		$point = $this->find_point_info($provider, $point_id, $country);
+
+		//Don't overwrite the order's shipping address if the point or order doesn't exists
+		if(!$order || !$point) {
+			wp_send_json_error(array(
+				'message' => __('The selected pickup point was not found.', 'vp-woo-pont')
+			));
+		}
 
 		//Save custom meta and replace shipping address
 		$this->update_order_with_selected_point($order, $point);
@@ -1306,7 +1352,7 @@ class VP_Woo_Pont {
 
 		//Security check
 		check_ajax_referer( 'vp_woo_pont_settings_export', 'nonce' );
-		if ( !current_user_can( 'edit_shop_orders' ) ) {
+		if ( !current_user_can( 'manage_woocommerce' ) ) {
 			wp_die( esc_html__( 'You do not have sufficient permissions to access this action.', 'vp-woo-pont' ) );
 		}
 
@@ -1328,7 +1374,7 @@ class VP_Woo_Pont {
 
 		//Security check
 		check_ajax_referer( 'vp_woo_pont_settings_export', 'nonce' );
-		if ( !current_user_can( 'edit_shop_orders' ) ) {
+		if ( !current_user_can( 'manage_woocommerce' ) ) {
 			wp_die( esc_html__( 'You do not have sufficient permissions to access this action.', 'vp-woo-pont' ) );
 		}
 
@@ -1506,7 +1552,7 @@ class VP_Woo_Pont {
 	public function log_error_messages($error, $source) {
 		$logger = wc_get_logger();
 		$logger->error(
-			$source.' - '.json_encode($error),
+			$source.' - '.json_encode($this->redact_log_data($error)),
 			array( 'source' => 'vp_woo_pont' )
 		);
 	}
@@ -1516,10 +1562,35 @@ class VP_Woo_Pont {
 		if(VP_Woo_Pont_Helpers::get_option('debug', 'no') == 'yes' || $force) {
 			$logger = wc_get_logger();
 			$logger->debug(
-				$source.' - '.json_encode($data),
+				$source.' - '.json_encode($this->redact_log_data($data)),
 				array( 'source' => 'vp_woo_pont' )
 			);
 		}
+	}
+
+	//Hide passwords, API keys and other secrets before data is written to the log
+	public function redact_log_data($data) {
+
+		//Convert objects(like SimpleXMLElement for Packeta) to arrays first, so the keys can be checked
+		if(is_object($data) && !($data instanceof WP_Error)) {
+			$converted = json_decode(json_encode($data), true);
+			if(is_array($converted)) $data = $converted;
+		}
+
+		if(!is_array($data)) {
+			return $data;
+		}
+
+		$sensitive_keys = apply_filters('vp_woo_pont_log_sensitive_keys', array('password', 'apipassword', 'api_password', 'passwd', 'secret', 'api_key', 'apikey', 'token', 'api_token', 'authorization', 'x-api-key', 'auth'));
+		foreach ($data as $key => $value) {
+			if(is_string($key) && in_array(strtolower($key), $sensitive_keys, true)) {
+				$data[$key] = '***';
+			} elseif(is_array($value) || is_object($value)) {
+				$data[$key] = $this->redact_log_data($value);
+			}
+		}
+
+		return $data;
 	}
 
 	public function add_label_in_preview_modal( $fields, $order ) {

@@ -25,7 +25,7 @@ if ( ! class_exists( 'VP_Woo_Pont_Pro', false ) ) :
 			add_action( 'wp_ajax_'.self::$id.'_license_validate', array( __CLASS__, 'pro_validate' ) );
 
 			//Scheduled action to check license activation
-			add_action( self::$id.'_pro_key_check', array( __CLASS__, 'pro_validate' ) );
+			add_action( self::$id.'_pro_key_check', array( __CLASS__, 'validate_license' ) );
 
 			//Count labels
 			add_action( 'vp_woo_pont_label_created', array( __CLASS__, 'count_labels' ), 10, 3 );
@@ -140,11 +140,18 @@ if ( ! class_exists( 'VP_Woo_Pont_Pro', false ) ) :
 			wp_send_json_success();
 		}
 
+		//Ajax request from the settings page
 		public static function pro_validate() {
 			check_ajax_referer( 'vp-woo-pont-settings', 'nonce' );
 			if ( ! current_user_can( 'manage_woocommerce' ) ) {
 				wp_send_json_error( null, 403 );
 			}
+
+			return self::validate_license();
+		}
+
+		//Check if the license is still valid. Also runs as a scheduled action, so no nonce and capability check here
+		public static function validate_license() {
 
 			//Get submitted key
 			$pro_key = self::get_license_key();

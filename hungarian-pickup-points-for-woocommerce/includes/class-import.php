@@ -24,6 +24,10 @@ if ( ! class_exists( 'VP_Woo_Pont_Import_Database', false ) ) :
 				}
 			}
 
+			//Download the list of a newly enabled courier
+			add_action( 'update_option_vp_woo_pont_enabled_providers', array( __CLASS__, 'import_newly_enabled_providers' ), 10, 2 );
+			add_action( 'add_option_vp_woo_pont_enabled_providers', array( __CLASS__, 'import_on_first_enabled_providers' ), 10, 2 );
+
 			//Ajax function to trigger import manually
 			add_action( 'wp_ajax_vp_woo_pont_import_json_manually', array( __CLASS__, 'import_manually' ) );
 
@@ -125,11 +129,12 @@ if ( ! class_exists( 'VP_Woo_Pont_Import_Database', false ) ) :
 			$need_sync = self::check_if_sync_needed('postapont');
 			if(!$need_sync) return false;
 
-			$request = wp_remote_get('https://net.posta.hu/postoffice/public/postoffice-api/rest/postoffice/listPPMarkers?callback');
+			$request = wp_remote_get('https://net.posta.hu/postoffice/public/postoffice-api/rest/postoffice/listPPMarkers?callback', array(
+				'timeout' => 60,
+			));
 
 			//Check for errors
-			if( is_wp_error( $request ) ) {
-				VP_Woo_Pont()->log_error_messages($request, 'postapont-import-points');
+			if( self::is_failed_request( $request, 'postapont-import-points' ) ) {
 				return false;
 			}
 
@@ -209,11 +214,12 @@ if ( ! class_exists( 'VP_Woo_Pont_Import_Database', false ) ) :
 			$need_sync = self::check_if_sync_needed('foxpost');
 			if(!$need_sync) return false;
 
-			$request = wp_remote_get('https://cdn.foxpost.hu/foxplus.json');
+			$request = wp_remote_get('https://cdn.foxpost.hu/foxplus.json', array(
+				'timeout' => 60,
+			));
 
 			//Check for errors
-			if( is_wp_error( $request ) ) {
-				VP_Woo_Pont()->log_error_messages($request, 'foxpost-import-points');
+			if( self::is_failed_request( $request, 'foxpost-import-points' ) ) {
 				return false;
 			}
 
@@ -268,8 +274,7 @@ if ( ! class_exists( 'VP_Woo_Pont_Import_Database', false ) ) :
 				}
 
 				//Check if its the same all week(so the json is smaller)
-				$open_days_count = array_unique($result['hours']);
-				if(count($result['hours']) == 7 && count($open_days_count) == 1) {
+				if(isset($result['hours']) && is_array($result['hours']) && count($result['hours']) == 7 && count(array_unique($result['hours'])) == 1) {
 					$times = $result['hours'][1];
 					$result['hours'] = $times;
 				}
@@ -337,8 +342,7 @@ if ( ! class_exists( 'VP_Woo_Pont_Import_Database', false ) ) :
 					));
 
 					//Check for errors
-					if( is_wp_error( $request ) ) {
-						VP_Woo_Pont()->log_error_messages($request, 'packeta-import-points');
+					if( self::is_failed_request( $request, 'packeta-import-points' ) ) {
 						return false;
 					}
 
@@ -393,8 +397,7 @@ if ( ! class_exists( 'VP_Woo_Pont_Import_Database', false ) ) :
 					));
 
 					//Check for errors
-					if( is_wp_error( $request ) ) {
-						VP_Woo_Pont()->log_error_messages($request, 'packeta-import-points');
+					if( self::is_failed_request( $request, 'packeta-import-points' ) ) {
 						return false;
 					}
 
@@ -482,8 +485,7 @@ if ( ! class_exists( 'VP_Woo_Pont_Import_Database', false ) ) :
 			));
 
 			//Check for errors
-			if( is_wp_error( $request ) ) {
-				VP_Woo_Pont()->log_error_messages($request, 'expressone-import-points');
+			if( self::is_failed_request( $request, 'expressone-import-points' ) ) {
 				return false;
 			}
 
@@ -491,9 +493,10 @@ if ( ! class_exists( 'VP_Woo_Pont_Import_Database', false ) ) :
 			$response = wp_remote_retrieve_body( $request );
 			$response = json_decode( $response, true );
 
-			//If not successful
-			if(!$response['successfull']) {
-				VP_Woo_Pont()->log_error_messages($request, 'expressone-import-points');
+			//If not successful, keep the previously downloaded list
+			if(!is_array($response) || empty($response['successfull']) || !isset($response['response']) || !is_array($response['response'])) {
+				VP_Woo_Pont()->log_error_messages($response, 'expressone-import-points');
+				return false;
 			}
 
 			//Create a new json
@@ -556,11 +559,12 @@ if ( ! class_exists( 'VP_Woo_Pont_Import_Database', false ) ) :
 
 				//Get the data
 				$country_code = strtolower($enabled_country);
-				$request = wp_remote_get('https://map.gls-hungary.com/data/deliveryPoints/'.$country_code.'.json');
+				$request = wp_remote_get('https://map.gls-hungary.com/data/deliveryPoints/'.$country_code.'.json', array(
+				'timeout' => 60,
+			));
 
 				//Check for errors
-				if( is_wp_error( $request ) ) {
-					VP_Woo_Pont()->log_error_messages($request, 'gls-import-points');
+				if( self::is_failed_request( $request, 'gls-import-points' ) ) {
 					return false;
 				}
 
@@ -690,8 +694,7 @@ if ( ! class_exists( 'VP_Woo_Pont_Import_Database', false ) ) :
 				));
 
 				//Check for errors
-				if( is_wp_error( $request ) ) {
-					VP_Woo_Pont()->log_error_messages($request, 'dpd-import-points');
+				if( self::is_failed_request( $request, 'dpd-import-points' ) ) {
 					return false;
 				}
 
@@ -763,8 +766,7 @@ if ( ! class_exists( 'VP_Woo_Pont_Import_Database', false ) ) :
 				));
 
 				//Check for errors
-				if( is_wp_error( $request ) ) {
-					VP_Woo_Pont()->log_error_messages($request, 'dpd-import-points');
+				if( self::is_failed_request( $request, 'dpd-import-points' ) ) {
 					return false;
 				}
 
@@ -818,6 +820,25 @@ if ( ! class_exists( 'VP_Woo_Pont_Import_Database', false ) ) :
 			return $saved_files;
 		}
 
+		//Returns true(and logs the error) if the request failed, or the response code is not 200
+		public static function is_failed_request($request, $source) {
+			if(is_wp_error($request)) {
+				VP_Woo_Pont()->log_error_messages($request, $source);
+				return true;
+			}
+
+			$response_code = wp_remote_retrieve_response_code($request);
+			if($response_code != 200) {
+				VP_Woo_Pont()->log_error_messages(array(
+					'response_code' => $response_code,
+					'body' => substr(wp_remote_retrieve_body($request), 0, 500)
+				), $source);
+				return true;
+			}
+
+			return false;
+		}
+
 		public static function save_json_file($attrs) {
 
 			//Allow plugins to customize
@@ -831,8 +852,25 @@ if ( ! class_exists( 'VP_Woo_Pont_Import_Database', false ) ) :
 			$paths = VP_Woo_Pont_Helpers::get_download_folder(join('_', array($attrs['courier'], strtolower($attrs['country']), $attrs['type'])));
 			$filename = $paths['name'];
 
-			//Save the file
-			file_put_contents($paths['path'], $smaller_json);
+			//If the new list is empty, but we already have points saved, keep the old file(probably a temporary issue with the courier's API)
+			if(!$count && file_exists($paths['path']) && apply_filters('vp_woo_pont_import_keep_old_file_if_empty', true, $attrs)) {
+				$old_points = json_decode((string) file_get_contents($paths['path']), true);
+				if(is_array($old_points) && count($old_points) > 0) {
+					return array(
+						'country' => strtoupper($attrs['country']),
+						'type' => $attrs['type'],
+						'file' => $filename,
+						'count' => count($old_points)
+					);
+				}
+			}
+
+			//Save the file: write it to a temporary file first, then rename, so the checkout never reads a half written file
+			$temp_path = $paths['path'].'.'.wp_generate_password(6, false).'.tmp';
+			if(file_put_contents($temp_path, $smaller_json) === false || !@rename($temp_path, $paths['path'])) {
+				@unlink($temp_path);
+				file_put_contents($paths['path'], $smaller_json);
+			}
 
 			//Return saved file info
 			return array(
@@ -924,32 +962,39 @@ if ( ! class_exists( 'VP_Woo_Pont_Import_Database', false ) ) :
 				return true;
 			}
 
-			//Get saved value
-			$saved_file = get_option('_vp_woo_pont_file_'.$provider);
+			//Only download the list if a point type of this courier is enabled
+			return self::is_import_needed($provider, get_option('vp_woo_pont_enabled_providers', array()));
+		}
 
-			//Get enabled providers
-			$enabled_providers = get_option('vp_woo_pont_enabled_providers', array());
-
-			//Check enabled providers
-			$enabled = false;
-			foreach ($enabled_providers as $enabled_provider) {
-				if($provider == 'postapont' || $provider == 'gls' || $provider == 'packeta') {
-					if (strpos($enabled_provider, $provider) !== false) {
-						$enabled = true;
-					}
-				} else {
-					if($provider == $enabled_provider) {
-						$enabled = true;
+		//Enabled providers look like foxpost_foxpost, gls_shop, postapont_posta, etc..., so check the prefix
+		public static function is_import_needed($provider, $enabled_providers) {
+			$needed = false;
+			if(is_array($enabled_providers)) {
+				foreach ($enabled_providers as $enabled_provider) {
+					if($enabled_provider === $provider || strpos($enabled_provider, $provider.'_') === 0) {
+						$needed = true;
+						break;
 					}
 				}
 			}
 
-			if($saved_file && !$enabled) {
-				return false;
-			} else {
-				return true;
-			}
+			return apply_filters('vp_woo_pont_import_needed', $needed, $provider, $enabled_providers);
+		}
 
+		//When a courier gets enabled, download its list right away, instead of waiting for the next scheduled import
+		public static function import_newly_enabled_providers($old_value, $value) {
+			if(!function_exists('WC') || !WC()->queue()) return;
+
+			foreach (self::get_pont_types() as $pont_type) {
+				if($pont_type == 'kvikk') continue;
+				if(self::is_import_needed($pont_type, $value) && !self::is_import_needed($pont_type, $old_value)) {
+					WC()->queue()->add( 'vp_woo_pont_update_'.$pont_type.'_list', array(), 'vp_woo_pont' );
+				}
+			}
+		}
+
+		public static function import_on_first_enabled_providers($option, $value) {
+			self::import_newly_enabled_providers(array(), $value);
 		}
 
 	}

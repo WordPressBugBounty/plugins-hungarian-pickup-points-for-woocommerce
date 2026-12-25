@@ -66,7 +66,10 @@
 	&-csomagpiac_foxpost {background-image: url(../images/icon-foxpost.svg);}
 	&-dhl {background-image: url(../images/icon-dhl.svg);}
 	&-famafutar {background-image: url(../images/icon-famafutar.svg);}
-	
+	&-ups {background-image: url(../images/icon-ups.svg);}
+	&-ups_locker {background-image: url(../images/icon-ups.svg);}
+	&-ups_shop {background-image: url(../images/icon-ups.svg);}
+
 	&-kvikk {background-image: url(../images/icon-kvikk.svg);}
 	&-kvikk_packeta {background-image: url(../images/icon-packeta.svg);}
 	&-kvikk_mpl {background-image: url(../images/icon-mpl.svg);}
@@ -90,6 +93,9 @@
 	&-kvikk_sameday {background-image: url(../images/icon-easybox.svg);}
 	&-kvikk_sameday_easybox {background-image: url(../images/icon-easybox.svg);}
 	&-kvikk_sameday_pickpackpont {background-image: url(../images/icon-sameday-pickpackpont.svg);}
+	&-kvikk_ups {background-image: url(../images/icon-ups.svg);}
+	&-kvikk_ups_locker {background-image: url(../images/icon-ups.svg);}
+	&-kvikk_ups_shop {background-image: url(../images/icon-ups.svg);}
 
 	//External packeta groups
 	&-packeta_33777, &-packeta_35369, &-packeta_20409, &-packeta_35319 {background-image: url(../images/icon-boxnow.svg);}
@@ -152,10 +158,13 @@
 		&-kvikk_dpd_parcelshop {background-image: url(../images/icon-kvikk-dpd.svg); width: 72px !important;background-size: 100% !important;}	
 		&-kvikk_dpd_alzabox {background-image: url(../images/icon-kvikk-expressone-alzabox.svg); width: 72px !important;background-size: 100% !important;}
 
-
 		&-kvikk_sameday {background-image: url(../images/icon-kvikk-sameday.svg); width: 72px !important;background-size: 100% !important;}	
 		&-kvikk_sameday_easybox {background-image: url(../images/icon-kvikk-sameday.svg); width: 72px !important;background-size: 100% !important;}	
 		&-kvikk_sameday_pickpackpont {background-image: url(../images/icon-kvikk-sameday-pickpackpont.svg); width: 72px !important;background-size: 100% !important;}	
+
+		&-kvikk_ups {background-image: url(../images/icon-kvikk-ups.svg); width: 72px !important;background-size: 100% !important;}	
+		&-kvikk_ups_locker {background-image: url(../images/icon-kvikk-ups.svg); width: 72px !important;background-size: 100% !important;}	
+		&-kvikk_ups_shop {background-image: url(../images/icon-kvikk-ups.svg); width: 72px !important;background-size: 100% !important;}	
 	}
 }
 

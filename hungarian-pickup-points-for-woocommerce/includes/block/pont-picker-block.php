@@ -186,9 +186,11 @@ add_action('woocommerce_blocks_loaded', function() {
 		//Add custom CSS
 		wp_add_inline_style( 'vp-woo-pont-picker-block', $custom_css );
 
-		//Add Kvikk Map script
-		wp_register_script_module('vp-woo-pont-kvikk-map-widget', 'https://cdn.kvikk.hu/map/kvikkMapWidget.js', [], '1.5');
-		wp_enqueue_script_module('vp-woo-pont-kvikk-map-widget');
+		//Add Kvikk Map script, only if the Kvikk map is used(it needs an API key)
+		if(VP_Woo_Pont_Helpers::get_option('kvikk_map_api_key', '')) {
+			wp_register_script_module('vp-woo-pont-kvikk-map-widget', 'https://cdn.kvikk.hu/map/kvikkMapWidget.js', [], '1.5');
+			wp_enqueue_script_module('vp-woo-pont-kvikk-map-widget');
+		}
 
 	});
 
@@ -198,10 +200,15 @@ add_action('woocommerce_blocks_loaded', function() {
 		//If its the vp_pont shippign method
 		$chosen_methods = WC()->session->get( 'chosen_shipping_methods' );
 		$selected_pont = WC()->session->get( 'selected_vp_pont' );
-		$chosen_method = $chosen_methods[0];
+		$chosen_method = (is_array($chosen_methods) && !empty($chosen_methods[0])) ? (string) $chosen_methods[0] : '';
 
 		//Check if a a vp_pont is selected
 		if(strpos($chosen_method, 'vp_pont') !== false && !$selected_pont && WC()->cart->needs_shipping()) {
+			$errors->add( 'vp_woo_pont_missing_point', apply_filters('vp_woo_pont_required_pont_message', esc_html__( 'Please select a pick-up point or choose a different shipping method.', 'vp-woo-pont')) );
+		}
+
+		//The selected point must belong to an enabled provider that has a price
+		if(strpos($chosen_method, 'vp_pont') !== false && $selected_pont && WC()->cart->needs_shipping() && (empty($selected_pont['provider']) || !VP_Woo_Pont_Helpers::is_provider_selectable($selected_pont['provider']))) {
 			$errors->add( 'vp_woo_pont_missing_point', apply_filters('vp_woo_pont_required_pont_message', esc_html__( 'Please select a pick-up point or choose a different shipping method.', 'vp-woo-pont')) );
 		}
 
@@ -222,7 +229,7 @@ add_action('woocommerce_blocks_loaded', function() {
 		$selected_pont = WC()->session->get( 'selected_vp_pont' );
 		$chosen_methods = WC()->session->get( 'chosen_shipping_methods' );
 		$selected_pont = WC()->session->get( 'selected_vp_pont' );
-		$chosen_method = $chosen_methods[0];
+		$chosen_method = (is_array($chosen_methods) && !empty($chosen_methods[0])) ? (string) $chosen_methods[0] : '';
 
         if(strpos($chosen_method, 'vp_pont') !== false && $selected_pont) {
 			VP_Woo_Pont()->update_order_with_selected_point($order, $selected_pont);

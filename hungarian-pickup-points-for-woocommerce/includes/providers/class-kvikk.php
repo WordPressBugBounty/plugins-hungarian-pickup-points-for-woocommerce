@@ -154,8 +154,8 @@ class VP_Woo_Pont_Kvikk {
 			'kvikk_gls_shop' => 'gls_shop',
 			'kvikk_dpd_parcelshop' => 'dpd_parcelshop',
 			'kvikk_dpd_alzabox' => 'dpd_alzabox',
-			'kvikk_sameday_easybox' => 'sameday_easybox',
-			'kvikk_sameday_pickpackpont' => 'sameday_pickpackpont',
+			'kvikk_ups_locker' => 'ups_locker',
+			'kvikk_ups_shop' => 'ups_shop',
 		);
 
 		foreach($provider_costs as $provider_id => $cost_data) {
@@ -271,7 +271,7 @@ class VP_Woo_Pont_Kvikk {
 			'kvikk_foxpost' => 'foxpost',
 			'kvikk_packeta' => 'packeta',
 			'kvikk_famafutar' => 'famafutar',
-			'kvikk_sameday' => 'sameday',
+			'kvikk_ups' => 'ups',
 		);
 
 		foreach($rates as $rate_id => $rate) {
@@ -606,8 +606,8 @@ class VP_Woo_Pont_Kvikk {
 			'gls_shop' => 1, 
 			'dpd_parcelshop' => 1, 
 			'dpd_alzabox' => 1,
-			'sameday_easybox' => 1,
-			'sameday_pickpackpont' => 1
+			'ups_locker' => 1,
+			'ups_shop' => 1
 		);
 
 		//Default to HU with basic point types if no countries are set
@@ -626,7 +626,7 @@ class VP_Woo_Pont_Kvikk {
 		//Loop through each country and save separate JSON files
 		foreach (array_keys($countries) as $country) {
 			//URL of the database for this country
-			$url = 'https://points-api.kvikk.hu/points?search=packeta,mpl,foxpost,gls,dpd,sameday&country=' . $country;
+			$url = 'https://points-api.kvikk.hu/points?search=packeta,mpl,foxpost,gls,dpd,ups&country=' . $country;
 
 			//Get data
 			$request = wp_remote_get($url, array(
@@ -662,8 +662,8 @@ class VP_Woo_Pont_Kvikk {
 				'gls_shop' => array(), 
 				'dpd_parcelshop' => array(), 
 				'dpd_alzabox' => array(),
-				'sameday_easybox' => array(),
-				'sameday_pickpackpont' => array()
+				'ups_locker' => array(),
+				'ups_shop' => array()
 			);
 
 			//Process points and categorize
@@ -725,7 +725,7 @@ class VP_Woo_Pont_Kvikk {
         //$groups['kvikk_dhl'] = __('Kvikk DHL', 'vp-woo-pont');
         $groups['kvikk_foxpost'] = __('Kvikk Foxpost', 'vp-woo-pont');
         $groups['kvikk_packeta'] = __('Kvikk Packeta', 'vp-woo-pont');
-		$groups['kvikk_sameday'] = __('Kvikk Sameday', 'vp-woo-pont');
+		$groups['kvikk_ups'] = __('Kvikk UPS', 'vp-woo-pont');
         return $groups;
     }
 
@@ -747,13 +747,13 @@ class VP_Woo_Pont_Kvikk {
         $providers['kvikk_gls_shop'] = 'GLS Csomagpont';
         $providers['kvikk_dpd_parcelshop'] = 'DPD Csomagpont';
         $providers['kvikk_dpd_alzabox'] = 'DPD AlzaBox';
-        $providers['kvikk_sameday_easybox'] = 'Sameday easybox';
-        $providers['kvikk_sameday_pickpackpont'] = 'Sameday Pick Pack Pont';
+        $providers['kvikk_ups_locker'] = 'UPS Automata';
+        $providers['kvikk_ups_shop'] = 'UPS Access Point';
         return $providers;
     }
 
     public function add_provider_subgroups($subgroups) {
-		$subgroups['kvikk'] = array('mpl_posta', 'mpl_postapont', 'mpl_automata', 'packeta_zpont', 'packeta_zbox', 'foxpost', 'gls_shop', 'gls_locker', 'dpd_parcelshop', 'dpd_alzabox', 'sameday_easybox', 'sameday_pickpackpont');
+		$subgroups['kvikk'] = array('mpl_posta', 'mpl_postapont', 'mpl_automata', 'packeta_zpont', 'packeta_zbox', 'foxpost', 'gls_shop', 'gls_locker', 'dpd_parcelshop', 'dpd_alzabox', 'ups_locker', 'ups_shop');
         return $subgroups;
     }
 
@@ -1400,7 +1400,6 @@ class VP_Woo_Pont_Kvikk {
 				<li><i class="vp-woo-pont-provider-icon-gls"></i> GLS <strong data-kvikk-promo-price="gls"> </strong></li>
 				<li><i class="vp-woo-pont-provider-icon-dpd"></i> DPD <strong data-kvikk-promo-price="dpd"> </strong></li>
 				<li><i class="vp-woo-pont-provider-icon-famafutar"></i> FámaFutár <strong data-kvikk-promo-price="famafutar"> </strong></li>
-				<li><i class="vp-woo-pont-provider-icon-sameday"></i> Sameday <strong data-kvikk-promo-price="sameday"> </strong></li>
 			</ul>
 			<p class="kvikk-promo-footnote">Nettó árak, <strong>tartalmazza az útdíjat és az üzemanyagköltséget</strong>.</p>
 			<div class="kvikk-promo-buttons">

@@ -29,30 +29,6 @@ class VP_Woo_Pont_Block_Extend_Store_Endpoint {
 				if(!is_admin()) {
 					$shipping_costs = VP_Woo_Pont_Helpers::calculate_shipping_costs();
 					$selected_pont = WC()->session->get( 'selected_vp_pont' );
-					$shipping_cost = VP_Woo_Pont_Helpers::get_price_display($shipping_costs);
-					$shipping_cost = html_entity_decode(wp_strip_all_tags($shipping_cost));
-
-					//Check for logged in user data
-					if(is_user_logged_in()) {
-						$customer_id = get_current_user_id();
-						$point_info = get_user_meta( $customer_id, '_vp_woo_pont_point_id', true );
-						
-						//If we don't have a selected pont yet, but usermeta does, select it					
-						if($point_info && !$selected_pont) {
-							$point_info = explode('|', $point_info);
-							$provider = $point_info[0];
-							$point_id = $point_info[1];
-							
-							//Get point data and store it in session
-							$point = VP_Woo_Pont()->find_point_info($provider, $point_id);
-							if($point) {
-								//WC()->session->set('selected_vp_pont', $point);
-							}
-
-						}
-
-					}
-
 				}
 
 				return [
@@ -107,6 +83,12 @@ class VP_Woo_Pont_Block_Extend_Store_Endpoint {
 
 					//Get point data
 					$point = VP_Woo_Pont()->find_point_info($provider, $id, $country);
+
+					//Points of disabled providers, or providers without a price can't be selected
+					if($point && !VP_Woo_Pont_Helpers::is_provider_selectable($point['provider'])) {
+						WC()->session->set('selected_vp_pont', null);
+						return;
+					}
 
 					//Out of order points can't be selected
 					if($point && VP_Woo_Pont_Helpers::is_point_out_of_order($point)) {
