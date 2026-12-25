@@ -262,8 +262,7 @@ jQuery(document).ready(function($) {
 		show_modal: function() {
 
 			//Get available providers
-			var shipping_costs = $(this).data('shipping-costs');
-			if(!shipping_costs) shipping_costs = $(this).parent().data('shipping-costs');
+			var shipping_costs = vp_woo_pont_frontend.get_button_data($(this), 'shipping-costs');
 
 			//Use the Kvikk map if it supports all providers. The checkout block opens this modal only for providers the Kvikk map doesn't support.
 			if(!$(this).closest('.vp-woo-pont-block-select-button').length && vp_woo_pont_frontend.can_use_kvikk_map(shipping_costs)) {
@@ -282,8 +281,7 @@ jQuery(document).ready(function($) {
 			}, 1);
 
 			//Get notes
-			var notes = $(this).data('notes');
-			if(!notes) notes = $(this).parent().data('notes');
+			var notes = vp_woo_pont_frontend.get_button_data($(this), 'notes');
 			vp_woo_pont_frontend.notes = notes;
 
 			var current_billing_country = vp_woo_pont_frontend.get_current_country();
@@ -739,7 +737,20 @@ jQuery(document).ready(function($) {
 			//Refresh sidebar
 			vp_woo_pont_frontend.syncSidebar();
 		},
+		//Read a JSON data attribute from the button or the closest element that has it. The checkout block puts it on a wrapper(and WooCommerce wraps its Button in an extra div),
+		//and it is read from the attribute each time, because jQuery's .data() cache would keep the old shipping costs after the cart changes
+		get_button_data: function($button, name) {
+			var $source = $button.closest('[data-'+name+']');
+			if(!$source.length) return false;
+			var value = $source.attr('data-'+name);
+			try {
+				return JSON.parse(value);
+			} catch(e) {
+				return value;
+			}
+		},
 		setup_provider_filters: function(providers, country) {
+			providers = providers || {};
 			vp_woo_pont_frontend.$filters.html(''); //reset content
 			vp_woo_pont_frontend.enabled_filters = [];
 

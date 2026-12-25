@@ -1042,11 +1042,36 @@
 	}
 }
 
-.vp-woo-pont-kvikk-parcel,
-.vp-woo-pont-gls-xxl-parcel {
+//Per-parcel fields for multi-parcel labels
+.vp-woo-pont-parcels-replaced {
+	display: none !important;
+}
+
+.vp-woo-pont-parcels-list {
+	margin: 0;
+}
+
+.vp-woo-pont-metabox-generate-options li.vp-woo-pont-parcel {
 	display: flex;
 	flex-direction: column;
 	gap: 5px;
+	margin: 0 -10px !important;
+	padding: 10px;
+	border-bottom: 1px solid #eee;
+
+	&:first-child {
+		padding-top: 0;
+	}
+
+	&:last-child {
+		border: none;
+	}
+}
+
+.vp-woo-pont-parcel {
+	&-title {
+		font-weight: 600;
+	}
 
 	&-main-fields {
 		display: flex;
@@ -1068,6 +1093,7 @@
 			font-style: normal;
 			transition: all ease 0.3s;
 			display: block;
+			pointer-events: none;
 		}
 	}
 
@@ -1100,8 +1126,8 @@
 			label {
 				padding: 10px 10px 10px 36px;
 				width: 100%;
-				margin: 0;
-				display: flex;
+				margin: 0 !important;
+				display: flex !important;
 				align-items: center;
 				justify-content: space-between;
 			}
@@ -1109,6 +1135,18 @@
 			&:last-child {
 				border: none;
 			}
+		}
+	}
+
+	&-services {
+		margin: 0;
+
+		li {
+			margin: 0 0 5px 0 !important;
+		}
+
+		label {
+			margin: 0 !important;
 		}
 	}
 
@@ -1126,25 +1164,10 @@
 		background: #f6f7f7;
 		border-radius: 3px;
 	}
-
 }
 
 .vp-woo-pont-modal-change-shipping-method {
 	.wc-backbone-modal-content {
 		max-width: 400px !important;
-	}
-}
-
-#vp_woo_pont_gls_xxl_parcels {
-	margin: 0 !important;
-}
-
-.vp-woo-pont-gls-xxl-parcel {
-	margin: 0 -10px 0 -10px !important;
-	border-bottom: 1px solid #eee;
-	padding: 10px;
-
-	&:last-child {
-		border: none;
 	}
 }

@@ -323,6 +323,7 @@ $packaging = ($order->get_meta('_vp_woo_pont_packaging')) ? $order->get_meta('_v
 					<label for="vp_woo_pont_package_contents"><?php esc_html_e('Package contents','vp-woo-pont'); ?></label>
 					<input type="text" id="vp_woo_pont_package_contents" value="<?php echo esc_attr(VP_Woo_Pont()->labels->get_package_contents_label(array('order' => $order), $provider_id)); ?>">
 				</li>
+				<?php include( dirname( __FILE__ ) . '/html-metabox-parcels.php' ); ?>
 				<?php do_action('vp_woo_pont_metabox_after_generate_options', $order); ?>
 			</ul>
 

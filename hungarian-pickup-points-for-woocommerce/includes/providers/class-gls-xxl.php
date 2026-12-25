@@ -131,7 +131,7 @@ class VP_Woo_Pont_GLS_XXL {
 		);
 
 		//Support multi-parcel shipments
-		add_action('vp_woo_pont_metabox_after_generate_options', array( $this, 'add_additional_package_fields'));
+		add_filter('vp_woo_pont_parcel_fields', array( $this, 'add_parcel_fields'), 10, 2);
 
 		//Fix for _
 		add_filter('vp_woo_pont_get_carrier_from_order', function($provider, $order){
@@ -345,27 +345,17 @@ class VP_Woo_Pont_GLS_XXL {
 			$parcel['Count'] = $data['options']['package_count'];
 		}
 
-		//Setup XXL parcel details
-		// phpcs:disable WordPress.Security.NonceVerification.Missing -- The nonce is checked in the AJAX handler that generates the label.
-		if(isset($_POST['additional_package_data_gls_xxl']) && is_string($_POST['additional_package_data_gls_xxl'])) {
-
-			$additional_package_data = json_decode(wp_unslash($_POST['additional_package_data_gls_xxl']), true); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- JSON, values are sanitized below.
-			// phpcs:enable WordPress.Security.NonceVerification.Missing
-			if(!is_array($additional_package_data)) $additional_package_data = array();
-			foreach ($additional_package_data as $parcel_index => $parcel_data) {
-				$weight = $parcel_data['weight'];
-				$length = $parcel_data['length'];
-				$width = $parcel_data['width'];
-				$height = $parcel_data['height'];
-				$type = $parcel_data['type'];
-				$contents = $parcel_data['contents'];
+		//Setup XXL parcel details, entered per parcel in the metabox
+		if(!empty($data['options']['parcels'])) {
+			$parcels = VP_Woo_Pont()->labels->get_parcels($data, $data['package']['weight_gramm']);
+			foreach ($parcels as $parcel_data) {
 				$item = array(
-					'Content' => sanitize_text_field($contents),
-					'Height' => intval($height),
-					'Length' => intval($length),
-					'Width' => intval($width),
-					'Weight' => floatval($weight),
-					'PackageType' => intval($type)
+					'Content' => (!empty($parcel_data['contents'])) ? $parcel_data['contents'] : VP_Woo_Pont()->labels->get_package_contents_label($data, 'gls-xxl', 40),
+					'Height' => (!empty($parcel_data['height'])) ? $parcel_data['height'] : 1,
+					'Length' => (!empty($parcel_data['length'])) ? $parcel_data['length'] : 1,
+					'Width' => (!empty($parcel_data['width'])) ? $parcel_data['width'] : 1,
+					'Weight' => round($parcel_data['weight']/1000, 2),
+					'PackageType' => intval((!empty($parcel_data['type'])) ? $parcel_data['type'] : VP_Woo_Pont_Helpers::get_option('gls_xxl_default_package_type', '1'))
 				);
 
 				$parcel['ParcelPropertyList'][] = $item;
@@ -855,203 +845,27 @@ class VP_Woo_Pont_GLS_XXL {
 		
 	}
 
-	public function add_additional_package_fields($order) {
-		$packaging_types = get_option('vp_woo_pont_packagings');
-		$default_package_type = VP_Woo_Pont_Helpers::get_option('gls_xxl_default_package_type', '1');
-		$package_size = VP_Woo_Pont()->labels->get_package_size($order);
-		$weight = round(VP_Woo_Pont_Helpers::get_package_weight_in_gramms($order)/1000);
-		$contents = VP_Woo_Pont()->labels->get_package_contents_label(array('order' => $order), 'gls-xxl', 40);
-			
-		//Default package size
-		if(!isset($package_size['width'])) {
-			$package_size['width'] = '';
-			$package_size['height'] = '';
-			$package_size['length'] = '';
-		}
-
-		?>
-			<li style="display:none" id="vp_woo_pont_gls_xxl_parcels">
-				<label>Küldemények adatai</label>
-				<ul class="vp-woo-pont-gls-xxl-parcels">
-					<li class="vp-woo-pont-gls-xxl-parcel-sample" style="display:none;">
-						<div class="vp-woo-pont-gls-xxl-parcel-main-fields">
-							<div class="vp-woo-pont-gls-xxl-parcel-unit">
-								<input type="text" name="vp_woo_pont_gls_xxl_package_weights[]" placeholder="" value="<?php echo esc_attr($weight); ?>" />
-								<span>kg</span>
-							</div>
-							<div class="vp-woo-pont-gls-xxl-parcel-unit">
-								<select name="vp_woo_pont_gls_xxl_package_types[]">
-									<option value="1" <?php selected($default_package_type, '1'); ?>>Colli</option>
-									<option value="2" <?php selected($default_package_type, '2'); ?>>Box</option>
-									<option value="3" <?php selected($default_package_type, '3'); ?>>Roll</option>
-									<option value="4" <?php selected($default_package_type, '4'); ?>>Can</option>
-									<option value="5" <?php selected($default_package_type, '5'); ?>>Case</option>
-									<option value="6" <?php selected($default_package_type, '6'); ?>>Reel</option>
-									<option value="7" <?php selected($default_package_type, '7'); ?>>Sack</option>
-								</select>
-							</div>
-						</div>
-						<div class="vp-woo-pont-gls-xxl-parcel-unit">
-							<input type="text" name="vp_woo_pont_gls_xxl_package_contents[]" placeholder="<?php esc_attr_e('Package contents', 'vp-woo-pont'); ?>" value="<?php echo esc_attr($contents); ?>" />
-						</div>
-						<?php if($packaging_types) { ?>
-							<div class="vp-woo-pont-gls-xxl-parcel-package-size">
-								<div class="vp-woo-pont-gls-xxl-parcel-unit">
-									<input type="text" name="vp_woo_pont_gls_xxl_length" placeholder="" value="<?php echo esc_attr($package_size['length']); ?>" />
-									<span>cm</span>
-								</div>
-								<div class="vp-woo-pont-gls-xxl-parcel-unit">
-									<input type="text" name="vp_woo_pont_gls_xxl_width" placeholder="" value="<?php echo esc_attr($package_size['width']); ?>" />
-									<span>cm</span>
-								</div>
-								<div class="vp-woo-pont-gls-xxl-parcel-unit">
-									<input type="text" name="vp_woo_pont_gls_xxl_height" placeholder="" value="<?php echo esc_attr($package_size['height']); ?>" />
-									<span>cm</span>
-								</div>
-								<a href="#" class="vp-woo-pont-gls-xxl-parcel-boxes-btn">
-									<span class="dashicons dashicons-archive"></span>
-								</a>
-							</div>
-							<ul class="vp-woo-pont-gls-xxl-parcel-packaging-types" style="display: none;">
-								<?php foreach ( $packaging_types as $packaging_id => $packaging_type ): ?>
-									<li>
-										<input type="radio" name="vp_woo_pont_gls_xxl_packaging_type" data-length="<?php echo esc_attr($packaging_type['length']); ?>" data-width="<?php echo esc_attr($packaging_type['width']); ?>" data-height="<?php echo esc_attr($packaging_type['height']); ?>" id="vp_woo_pont_gls_xxl_packaging_type_<?php echo esc_attr($packaging_type['sku']); ?>" value="<?php echo esc_attr($packaging_type['sku']); ?>">
-										<label for="vp_woo_pont_gls_xxl_packaging_type_<?php echo esc_attr($packaging_type['sku']); ?>">
-											<?php echo esc_html($packaging_type['name']); ?>
-											<small>
-												<?php echo esc_html($packaging_type['length']); ?>x<?php echo esc_html($packaging_type['width']); ?>x<?php echo esc_html($packaging_type['height']); ?>cm
-											</small>
-										</label>
-									</li>
-								<?php endforeach; ?>
-								<li>
-									<input type="radio" name="vp_woo_pont_gls_xxl_packaging_type" id="vp_woo_pont_gls_xxl_packaging_type_custom" value="custom">
-									<label for="vp_woo_pont_gls_xxl_packaging_type_custom">
-										<?php esc_html_e('Custom packaging', 'vp-woo-pont'); ?>
-									</label>
-								</li>
-							</ul>
-						<?php } ?>
-
-					</li>
-				</ul>
-			</li>
-
-			<script>
-			jQuery(document).ready(function($){
-				function renderGlsXxlParcels(count) {
-					var $list = $('.vp-woo-pont-gls-xxl-parcels');
-					var $sample = $list.find('.vp-woo-pont-gls-xxl-parcel-sample');
-					$list.find('.vp-woo-pont-gls-xxl-parcel:not(.vp-woo-pont-gls-xxl-parcel-sample)').remove();
-					for (var i = 0; i < count; i++) {
-						var $clone = $sample.clone(true, true).removeClass('vp-woo-pont-gls-xxl-parcel-sample').addClass('vp-woo-pont-gls-xxl-parcel').show();
-						// Ensure unique name attributes for packaging_type radios
-						$clone.find('input[type=radio][name=vp_woo_pont_gls_xxl_packaging_type]').each(function(){
-							$(this).attr('name', 'vp_woo_pont_gls_xxl_packaging_type_' + i);
-						});
-						// Preselect custom if none selected
-						var $radios = $clone.find('input[type=radio][name="vp_woo_pont_gls_xxl_packaging_type_' + i + '"]');
-						if ($radios.filter(':checked').length === 0) {
-							$radios.filter('[value="custom"]').prop('checked', true).trigger('change');
-						}
-						$list.append($clone);
-					}
-				}
-
-				$(document).on('change', '#vp_woo_pont_package_count', function(){
-					var package_count = parseInt($(this).val(), 10) || 0;
-					var provider = $('.vp-woo-pont-metabox-content').data('provider_id');
-
-					if(provider != 'gls_xxl') {
-						return;
-					}
-
-					$('#vp_woo_pont_gls_xxl_parcels').show();
-					renderGlsXxlParcels(package_count);
-				});
-
-				//Render on page load
-				if($('.vp-woo-pont-metabox-content').data('provider_id') == 'gls_xxl') {
-					$('#vp_woo_pont_gls_xxl_parcels').show();
-					$('.vp-woo-pont-package-contents').hide();
-					renderGlsXxlParcels(1);
-				}
-
-				// Show/hide packaging types list on "Boxes" button click
-				$(document).on('click', '.vp-woo-pont-gls-xxl-parcel-boxes-btn', function(e){
-					e.preventDefault();
-					var $parcel = $(this).closest('.vp-woo-pont-gls-xxl-parcel, .vp-woo-pont-gls-xxl-parcel-sample');
-					var $types = $parcel.find('.vp-woo-pont-gls-xxl-parcel-packaging-types');
-					if ($types.is(':visible')) {
-						$types.hide();
-					} else {
-						$types.show();
-					}
-				});
-
-				// When a packaging type is selected, fill in the dimensions, set readonly, and hide the list
-				$(document).on('change', '.vp-woo-pont-gls-xxl-parcel-packaging-types input[type=radio]', function(){
-					var $li = $(this).closest('.vp-woo-pont-gls-xxl-parcel, .vp-woo-pont-gls-xxl-parcel-sample');
-					var $length = $li.find('input[name="vp_woo_pont_gls_xxl_length"]');
-					var $width = $li.find('input[name="vp_woo_pont_gls_xxl_width"]');
-					var $height = $li.find('input[name="vp_woo_pont_gls_xxl_height"]');
-					if($(this).val() !== 'custom') {
-						$length.val($(this).data('length')).prop('readonly', true);
-						$width.val($(this).data('width')).prop('readonly', true);
-						$height.val($(this).data('height')).prop('readonly', true);
-					} else {
-						$length.val('').prop('readonly', false);
-						$width.val('').prop('readonly', false);
-						$height.val('').prop('readonly', false);
-					}
-					$li.find('.vp-woo-pont-gls-xxl-parcel-packaging-types').hide();
-				});
-
-				// Make clicking the label also select the radio button
-				$(document).on('click', '.vp-woo-pont-gls-xxl-parcel-packaging-types label', function(e){
-					var $radio = $(this).closest('li').find('input[type=radio]');
-					if (!$radio.prop('checked')) {
-						$radio.prop('checked', true).trigger('change');
-					}
-					// Prevent default label click to avoid double event
-					e.preventDefault();
-				});
-
-				// AJAX Prefilter: collect all parcel data and append to request
-				$.ajaxPrefilter(function(options, originalOptions, jqXHR) {
-					if(options && typeof options.data === 'string' && options.data.includes('vp_woo_pont_generate_label')) {
-						var package_count = parseInt($('input#vp_woo_pont_package_count').val(), 10) || 0;
-						console.log(package_count);
-						if(package_count > 0) {
-							var package_data = {};
-							$('.vp-woo-pont-gls-xxl-parcel').each(function(index){
-								var weight = $(this).find('input[name="vp_woo_pont_gls_xxl_package_weights[]"]').val();
-								var length = $(this).find('input[name="vp_woo_pont_gls_xxl_length"]').val();
-								var width = $(this).find('input[name="vp_woo_pont_gls_xxl_width"]').val();
-								var height = $(this).find('input[name="vp_woo_pont_gls_xxl_height"]').val();
-								var type = $(this).find('select[name="vp_woo_pont_gls_xxl_package_types[]"]').val();
-								var contents = $(this).find('input[name="vp_woo_pont_gls_xxl_package_contents[]"]').val();
-
-								// Store all package data with explicit index
-								package_data[index] = {
-									weight: weight || '',
-									length: length || '',
-									width: width || '',
-									height: height || '',
-									type: type || '1',
-									contents: contents || ''
-								};
-							});
-							
-							// Send as JSON for easy server-side processing
-							options.data += '&additional_package_data_gls_xxl='+encodeURIComponent(JSON.stringify(package_data));
-
-						}
-					}
-				});
-			});
-			</script>
-			<?php
+	//Per-parcel weight, type, contents and size in the metabox, even for a single parcel
+	public function add_parcel_fields($parcel_fields, $order) {
+		$parcel_fields['gls_xxl'] = array(
+			'min_count' => 1,
+			'fields' => array('weight', 'type', 'contents', 'size'),
+			'weight_unit' => 'kg',
+			'replaces' => array('package-contents'),
+			'default_size' => true,
+			'types' => array(
+				'1' => 'Colli',
+				'2' => 'Box',
+				'3' => 'Roll',
+				'4' => 'Can',
+				'5' => 'Case',
+				'6' => 'Reel',
+				'7' => 'Sack',
+			),
+			'default_type' => VP_Woo_Pont_Helpers::get_option('gls_xxl_default_package_type', '1'),
+			'default_contents' => ($order) ? VP_Woo_Pont()->labels->get_package_contents_label(array('order' => $order), 'gls-xxl', 40) : '',
+		);
+		return $parcel_fields;
 	}
 
 }

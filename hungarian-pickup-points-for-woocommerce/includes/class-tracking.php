@@ -113,10 +113,17 @@ if ( ! class_exists( 'VP_Woo_Pont_Tracking', false ) ) :
 				return $this->cancel_tracking_update($order_id);
 			}
 
-			//If its been 2 weeks, cancel updating the tracking number
-			$order_date = $order->get_date_created()->getTimestamp();
-			$todays_date = time();
-			if($todays_date-$order_date > apply_filters('vp_woo_pont_tracking_info_sync_deadline', WEEK_IN_SECONDS*2)) {
+			//Get carried id from order
+			$provider_id = VP_Woo_Pont_Helpers::get_carrier_from_order($order);
+
+			//Stop after 30 days(counted from when the label was created, or the order date for older labels), if the package wasn't delivered by then
+			$start_date = $order->get_meta('_vp_woo_pont_parcel_created');
+			if(!$start_date) {
+				$start_date = $order->get_date_created() ? $order->get_date_created()->getTimestamp() : time();
+			}
+			$deadline = apply_filters('vp_woo_pont_tracking_info_sync_deadline', DAY_IN_SECONDS*30, $order, $provider_id);
+			if(time()-intval($start_date) > $deadline) {
+				$this->add_tracking_stopped_note($order, $provider_id, $deadline);
 				return $this->cancel_tracking_update($order_id);
 			}
 
@@ -125,9 +132,6 @@ if ( ! class_exists( 'VP_Woo_Pont_Tracking', false ) ) :
 			if($hour < 5 || $hour > 22) {
 				return false;
 			}
-
-			//Get carried id from order
-			$provider_id = VP_Woo_Pont_Helpers::get_carrier_from_order($order);
 
 			//Stop tracking if the latest status is delivered
 			$parcel_info = $order->get_meta('_vp_woo_pont_parcel_info');
@@ -177,6 +181,46 @@ if ( ! class_exists( 'VP_Woo_Pont_Tracking', false ) ) :
 
 			//Just so the scheduled action knows its the end
 			return false;
+		}
+
+		//Add an order note when automatic tracking stops before the package was delivered, so it's visible why there are no more updates
+		public function add_tracking_stopped_note($order, $provider_id, $deadline) {
+			if($order->get_meta('_vp_woo_pont_tracking_stopped')) {
+				return;
+			}
+
+			$last_status = __('no tracking information', 'vp-woo-pont');
+			$parcel_info = $order->get_meta('_vp_woo_pont_parcel_info');
+			if(!empty($parcel_info) && is_array($parcel_info)) {
+				$last_status = $this->get_event_label($provider_id, $parcel_info[0]);
+				if(!empty($parcel_info[0]['date'])) {
+					$last_status .= ' ('.wp_date(get_option('date_format').' '.get_option('time_format'), $parcel_info[0]['date']).')';
+				}
+			}
+
+			$order->add_order_note(sprintf(
+				/* translators: %1$d: number of days, %2$s: last tracking status */
+				__('Automatic package tracking stopped after %1$d days, last status: %2$s', 'vp-woo-pont'),
+				round($deadline/DAY_IN_SECONDS),
+				$last_status
+			));
+			$order->update_meta_data('_vp_woo_pont_tracking_stopped', time());
+			$order->save();
+		}
+
+		//Readable name of a tracking event
+		public function get_event_label($provider_id, $event) {
+			if(strpos($provider_id, 'kvikk') !== false) {
+				$provider_id = 'kvikk';
+			}
+			$tracking_statuses = $this->get_supported_tracking_statuses();
+			if(isset($event['event']) && isset($tracking_statuses[$provider_id][$event['event']])) {
+				return $tracking_statuses[$provider_id][$event['event']];
+			}
+			if(!empty($event['comment']) && is_string($event['comment'])) {
+				return $event['comment'];
+			}
+			return isset($event['event']) ? (string) $event['event'] : '';
 		}
 
 		//This will check if we need to change order status based on the tracking automation settings

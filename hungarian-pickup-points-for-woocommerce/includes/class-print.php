@@ -299,7 +299,7 @@ if ( ! class_exists( 'VP_Woo_Pont_Print', false ) ) :
 					$sticker_parameters = VP_Woo_Pont_Helpers::get_pdf_label_positions($provider);
 
 					//Checks if selected label size supports bulk printing
-					if($sticker_parameters['format']) {
+					if(!empty($sticker_parameters['format']) && !empty($sticker_parameters['sections'])) {
 						$sticker_parameter = $sticker_parameters;
 					}
 
@@ -342,7 +342,7 @@ if ( ! class_exists( 'VP_Woo_Pont_Print', false ) ) :
 						for ($i = 1; $i <= $pagecount; $i++) {
 							$label_counter++;
 							$label = $mpdf->ImportPage($i);
-							$mpdf->UseTemplate($label, $sticker_parameter['x'][$label_counter-1], $sticker_parameter['y'][$label_counter-1]);
+							$mpdf->UseTemplate($label, isset($sticker_parameter['x'][$label_counter-1]) ? $sticker_parameter['x'][$label_counter-1] : 0, isset($sticker_parameter['y'][$label_counter-1]) ? $sticker_parameter['y'][$label_counter-1] : 0);
 
 							//Check if this is the very last label across all files and pages
 							$is_last_label = ($key === array_key_last($pdf_files) && $i === $pagecount);
@@ -403,7 +403,7 @@ if ( ! class_exists( 'VP_Woo_Pont_Print', false ) ) :
 				$sticker_parameters = VP_Woo_Pont_Helpers::get_pdf_label_positions($provider_id);
 
 				//If we have sticker parameters, we need to modify the label print layout
-				if ($sticker_parameters && $sticker_parameters['layout']) {
+				if (!empty($sticker_parameters['layout']) && !empty($sticker_parameters['format']) && !empty($sticker_parameters['sections'])) {
 					require_once plugin_dir_path(__FILE__) . '../vendor/autoload.php';
 					$mpdf = new \Mpdf\Mpdf(array('mode' => 'c', 'format' => $sticker_parameters['format']));
 					$pagecount = $mpdf->setSourceFile($pdf_file);
@@ -419,7 +419,7 @@ if ( ! class_exists( 'VP_Woo_Pont_Print', false ) ) :
 						}
 				
 						$label = $mpdf->ImportPage($i);
-						$mpdf->UseTemplate($label, $sticker_parameters['x'][$label_counter], $sticker_parameters['y'][$label_counter]);
+						$mpdf->UseTemplate($label, isset($sticker_parameters['x'][$label_counter]) ? $sticker_parameters['x'][$label_counter] : 0, isset($sticker_parameters['y'][$label_counter]) ? $sticker_parameters['y'][$label_counter] : 0);
 						$label_counter++;
 					}
 				

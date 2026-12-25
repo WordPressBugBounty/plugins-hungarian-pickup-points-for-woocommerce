@@ -269,6 +269,7 @@ if ( ! class_exists( 'VP_Woo_Pont_Labels', false ) ) :
 			$order->update_meta_data('_vp_woo_pont_parcel_id', $label['id']);
 			$order->update_meta_data('_vp_woo_pont_parcel_pdf', $label['pdf']);
 			$order->update_meta_data('_vp_woo_pont_parcel_number', $label['number']);
+			$order->update_meta_data('_vp_woo_pont_parcel_created', time());
 
 			//Save Kvikk related info
 			if(isset($label['kvikk_accounting'])) {
@@ -345,6 +346,8 @@ if ( ! class_exists( 'VP_Woo_Pont_Labels', false ) ) :
 			$order->delete_meta_data('_vp_woo_pont_parcel_id');
 			$order->delete_meta_data('_vp_woo_pont_parcel_pdf');
 			$order->delete_meta_data('_vp_woo_pont_parcel_number');
+			$order->delete_meta_data('_vp_woo_pont_parcel_created');
+			$order->delete_meta_data('_vp_woo_pont_tracking_stopped');
 			$order->delete_meta_data('_vp_woo_pont_parcel_pending');
 			$order->delete_meta_data('_vp_woo_pont_parcel_info');
 			$order->delete_meta_data('_vp_woo_pont_parcel_count');
@@ -410,6 +413,8 @@ if ( ! class_exists( 'VP_Woo_Pont_Labels', false ) ) :
 			$order->delete_meta_data('_vp_woo_pont_parcel_id');
 			$order->delete_meta_data('_vp_woo_pont_parcel_pdf');
 			$order->delete_meta_data('_vp_woo_pont_parcel_number');
+			$order->delete_meta_data('_vp_woo_pont_parcel_created');
+			$order->delete_meta_data('_vp_woo_pont_tracking_stopped');
 			$order->delete_meta_data('_vp_woo_pont_parcel_pending');
 			$order->delete_meta_data('_vp_woo_pont_parcel_info');
 			$order->delete_meta_data('_vp_woo_pont_parcel_count');
@@ -559,6 +564,11 @@ if ( ! class_exists( 'VP_Woo_Pont_Labels', false ) ) :
 			if($order->get_meta('_vp_woo_pont_package_count')) {
 				$package_count = $order->get_meta('_vp_woo_pont_package_count');
 				$data['options']['package_count'] = intval($package_count);
+			}
+
+			//Per-parcel details from the metabox, when the order is shipped in more than one package
+			if(isset($_POST['parcels']) && is_array($_POST['parcels'])) {
+				$data['options']['parcels'] = $this->sanitize_submitted_parcels(wp_unslash($_POST['parcels'])); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitized in sanitize_submitted_parcels().
 			}
 
 			if(isset($_POST['pickup_date'])) {
@@ -930,6 +940,76 @@ if ( ! class_exists( 'VP_Woo_Pont_Labels', false ) ) :
 		}
 
 		//Replace placeholder in shipping label conents string
+		//Which carriers have per-parcel fields in the metabox, and which fields. Providers add themselves with the vp_woo_pont_parcel_fields filter.
+		//min_count: show the parcel list from this many packages
+		//fields: weight, value, contents, type, size, services
+		//weight_unit: g or kg, only for the input, the submitted weight is always in gramms
+		//replaces: single package option rows hidden while the parcel list is visible(class names without the vp-woo-pont- prefix)
+		//Optional: default_size(prefill the order's package size), types and default_type, services and default_services, default_contents
+		//Filter arguments: the fields array and the order the metabox is shown for(or false)
+		public function get_parcel_fields($order = false) {
+			return apply_filters('vp_woo_pont_parcel_fields', array(
+				'posta' => array(
+					'min_count' => 2,
+					'fields' => array('weight', 'value'),
+					'weight_unit' => 'g',
+					'replaces' => array('package-weight'),
+				)
+			), $order);
+		}
+
+		//Sanitize the parcels array submitted from the metabox. Weight is in gramms.
+		public function sanitize_submitted_parcels($submitted) {
+			$parcels = array();
+			foreach (array_values((array) $submitted) as $parcel) {
+				if(!is_array($parcel)) continue;
+				$clean = array(
+					'weight' => isset($parcel['weight']) ? max(0, (int) round(floatval(str_replace(',', '.', $parcel['weight'])))) : 0,
+				);
+				if(isset($parcel['value']) && $parcel['value'] !== '') {
+					$clean['value'] = max(0, floatval(str_replace(',', '.', $parcel['value'])));
+				}
+				foreach (array('length', 'width', 'height') as $dimension) {
+					if(isset($parcel[$dimension]) && $parcel[$dimension] !== '') {
+						$clean[$dimension] = absint($parcel[$dimension]);
+					}
+				}
+				if(isset($parcel['contents'])) {
+					$clean['contents'] = sanitize_text_field($parcel['contents']);
+				}
+				if(isset($parcel['type'])) {
+					$clean['type'] = sanitize_text_field($parcel['type']);
+				}
+				if(isset($parcel['services'])) {
+					$clean['services'] = array_values(array_filter(array_map('sanitize_text_field', (array) $parcel['services'])));
+				}
+				$parcels[] = $clean;
+			}
+			return $parcels;
+		}
+
+		//Get the parcels of a label: the submitted per-parcel details, with an equal share of the total weight where no weight was entered
+		//Returns an empty array for single package labels
+		public function get_parcels($data, $total_weight_gramm) {
+			$count = (isset($data['options']['package_count'])) ? intval($data['options']['package_count']) : 1;
+			$submitted = (isset($data['options']['parcels'])) ? $data['options']['parcels'] : array();
+			$count = max($count, count($submitted));
+			if($count < 1 || ($count == 1 && empty($submitted))) {
+				return array();
+			}
+
+			$parcels = array();
+			$single_weight = (int) round($total_weight_gramm/$count);
+			for ($i = 0; $i < $count; $i++) {
+				$parcel = (isset($submitted[$i])) ? $submitted[$i] : array();
+				if(empty($parcel['weight'])) {
+					$parcel['weight'] = $single_weight;
+				}
+				$parcels[] = $parcel;
+			}
+			return $parcels;
+		}
+
 		public function get_package_contents_label($data, $provider, $limit = false) {
 
 			//Get order

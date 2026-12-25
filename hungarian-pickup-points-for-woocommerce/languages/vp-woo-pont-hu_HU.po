@@ -4917,3 +4917,38 @@ msgstr "A kiválasztott átvételi pont nem található."
 
 msgid "Enter the Kvikk Map API key to use a modern, vectorized map. <a target=\"_blank\" href=\"https://support.kvikk.hu/docs/kvikk-map/introduction\">More Info</a>"
 msgstr "Add meg a Kvikk Map API kulcsot a modern, vektoros térkép használatához. <a target=\"_blank\" href=\"https://support.kvikk.hu/docs/kvikk-map/introduction\">További információk</a>"
+
+#: includes/views/html-metabox-parcels.php
+#. translators: %d: number of the parcel, 1, 2, 3...
+#, php-format
+msgid "%d. package"
+msgstr "%d. csomag"
+
+#: includes/views/html-metabox-parcels.php
+msgid "Value"
+msgstr "Érték"
+
+#: includes/views/html-metabox-parcels.php
+msgctxt "Package length, short"
+msgid "L"
+msgstr "H"
+
+#: includes/views/html-metabox-parcels.php
+msgctxt "Package width, short"
+msgid "W"
+msgstr "SZ"
+
+#: includes/views/html-metabox-parcels.php
+msgctxt "Package height, short"
+msgid "H"
+msgstr "M"
+
+#. translators: %1$d: number of days, %2$s: last tracking status
+#: includes/class-tracking.php
+#, php-format
+msgid "Automatic package tracking stopped after %1$d days, last status: %2$s"
+msgstr "A csomagkövetés %1$d nap után automatikusan leállt, utolsó állapot: %2$s"
+
+#: includes/class-tracking.php
+msgid "no tracking information"
+msgstr "nincs csomagkövetési adat"

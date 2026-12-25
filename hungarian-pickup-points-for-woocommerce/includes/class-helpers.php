@@ -762,7 +762,8 @@ if ( ! class_exists( 'VP_Woo_Pont_Helpers', false ) ) :
 				'y' => array(),
 				'width' => 0,
 				'height' => 0,
-				'sticker' => false
+				'sticker' => false,
+				'layout' => false
 			);
 
 			//Get label size from settings

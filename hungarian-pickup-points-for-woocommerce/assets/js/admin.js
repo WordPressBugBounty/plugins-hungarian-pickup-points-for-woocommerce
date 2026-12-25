@@ -2525,6 +2525,153 @@ jQuery(document).ready(function($) {
 				this.packaging.init();
 			}
 
+			//Setup per-parcel fields for multi-parcel labels
+			this.parcels.init();
+
+		},
+		parcels: {
+			$wrapper: false,
+			init: function() {
+				this.$wrapper = $('.vp-woo-pont-parcels');
+				if(!this.$wrapper.length) {
+					this.$wrapper = false;
+					return;
+				}
+
+				//Re-render when the package count or the total weight changes
+				$(document).on('input change', '#vp_woo_pont_package_count', this.render);
+				$(document).on('input', '#vp_woo_pont_package_weight', this.render);
+
+				//Fields the user edited keep their value, the rest get the default split again
+				this.$wrapper.on('input change', '[data-parcel-field]', function(){
+					$(this).attr('data-edited', 'yes');
+				});
+
+				//Packaging type picker
+				this.$wrapper.on('click', '.vp-woo-pont-parcel-boxes-btn', function(e){
+					e.preventDefault();
+					$(this).closest('.vp-woo-pont-parcel').find('.vp-woo-pont-parcel-packaging-types').toggle();
+				});
+				this.$wrapper.on('change', '.vp-woo-pont-parcel-packaging-types input[type=radio]', function(){
+					var $parcel = $(this).closest('.vp-woo-pont-parcel');
+					var custom = ($(this).val() == 'custom');
+					var $radio = $(this);
+					$.each(['length', 'width', 'height'], function(index, dimension){
+						$parcel.find('[data-parcel-field="'+dimension+'"]').val(custom ? '' : $radio.data(dimension)).prop('readonly', !custom).attr('data-edited', 'yes');
+					});
+					$parcel.find('.vp-woo-pont-parcel-packaging-types').hide();
+				});
+
+				this.render();
+			},
+			get_provider: function() {
+				var provider = vp_woo_pont_metabox.selected_provider || '';
+				if(provider.startsWith('kvikk_')) provider = 'kvikk';
+				if(provider.startsWith('postapont')) provider = 'posta';
+				return provider;
+			},
+			get_template: function() {
+				var parcels = vp_woo_pont_metabox.parcels;
+				if(!parcels.$wrapper) return false;
+				var $template = parcels.$wrapper.find('template[data-provider="'+parcels.get_provider()+'"]');
+				return ($template.length) ? $template : false;
+			},
+			get_count: function() {
+				return parseInt($('#vp_woo_pont_package_count').val(), 10) || 1;
+			},
+			is_active: function() {
+				var $template = vp_woo_pont_metabox.parcels.get_template();
+				return ($template && vp_woo_pont_metabox.parcels.get_count() >= $template.data('settings').min_count);
+			},
+			format_number: function(number, decimals) {
+				var factor = Math.pow(10, decimals);
+				return String(Math.round(number*factor)/factor);
+			},
+			parse_number: function(value) {
+				var number = parseFloat(String(value).replace(',', '.'));
+				return isNaN(number) ? false : number;
+			},
+			render: function() {
+				var parcels = vp_woo_pont_metabox.parcels;
+				if(!parcels.$wrapper) return;
+
+				//Show the single package rows again, they are hidden below if needed
+				$('.vp-woo-pont-parcels-replaced').removeClass('vp-woo-pont-parcels-replaced');
+
+				var $template = parcels.get_template();
+				var $list = parcels.$wrapper.find('.vp-woo-pont-parcels-list');
+				if(!parcels.is_active()) {
+					parcels.$wrapper.hide();
+					return;
+				}
+
+				//Start over if the provider changed
+				var provider = parcels.get_provider();
+				if($list.data('provider') != provider) {
+					$list.empty().data('provider', provider);
+				}
+
+				var settings = $template.data('settings');
+				var count = parcels.get_count();
+
+				//Hide the single package rows these fields replace
+				$.each(settings.replaces, function(index, row){
+					$('.vp-woo-pont-'+row).addClass('vp-woo-pont-parcels-replaced');
+				});
+
+				//Add or remove rows
+				$list.children('.vp-woo-pont-parcel').slice(count).remove();
+				for (var i = $list.children('.vp-woo-pont-parcel').length; i < count; i++) {
+					var $parcel = $($template.html().trim());
+					$parcel.find('.vp-woo-pont-parcel-packaging-types input[type=radio]').attr('name', 'vp_woo_pont_parcel_packaging_type_'+i);
+					$parcel.find('.vp-woo-pont-parcel-title').text($parcel.find('.vp-woo-pont-parcel-title').data('title').replace('%d', i+1));
+					$.each(settings.default_size || {}, function(dimension, size){
+						$parcel.find('[data-parcel-field="'+dimension+'"]').val(size);
+					});
+					$list.append($parcel);
+				}
+
+				//Split the total weight and value between the parcels the user did not edit
+				var total_weight = parcels.parse_number($('#vp_woo_pont_package_weight').val());
+				if(total_weight === false) total_weight = parcels.parse_number(parcels.$wrapper.data('total-weight')) || 0;
+				var total_value = parcels.parse_number(parcels.$wrapper.data('total-value')) || 0;
+				var weight = (settings.weight_unit == 'kg') ? parcels.format_number(total_weight/1000/count, 2) : parcels.format_number(total_weight/count, 0);
+				var value = parcels.format_number(total_value/count, 0);
+				$list.find('[data-parcel-field="weight"]:not([data-edited])').val(total_weight ? weight : '');
+				$list.find('[data-parcel-field="value"]:not([data-edited])').val(value);
+
+				parcels.$wrapper.show();
+			},
+			collect: function() {
+				var parcels = vp_woo_pont_metabox.parcels;
+				if(!parcels.is_active()) return false;
+
+				var settings = parcels.get_template().data('settings');
+				var data = [];
+				parcels.$wrapper.find('.vp-woo-pont-parcels-list .vp-woo-pont-parcel').each(function(){
+					var $parcel = $(this);
+					var parcel = {};
+					$.each(settings.fields, function(index, field){
+						if(field == 'services') {
+							parcel.services = $parcel.find('[data-parcel-field="services"]:checked').map(function(){
+								return this.value;
+							}).get();
+							if(!parcel.services.length) parcel.services = ['']; //So an empty selection is sent too
+						} else if(field == 'size') {
+							$.each(['length', 'width', 'height'], function(index, dimension){
+								parcel[dimension] = $parcel.find('[data-parcel-field="'+dimension+'"]').val();
+							});
+						} else if(field == 'weight') {
+							var weight = parcels.parse_number($parcel.find('[data-parcel-field="weight"]').val());
+							parcel.weight = (weight === false) ? '' : ((settings.weight_unit == 'kg') ? Math.round(weight*1000) : Math.round(weight));
+						} else {
+							parcel[field] = $parcel.find('[data-parcel-field="'+field+'"]').val();
+						}
+					});
+					data.push(parcel);
+				});
+				return data;
+			}
 		},
 		packaging: {
 			init: function() {
@@ -2705,6 +2852,9 @@ jQuery(document).ready(function($) {
 				}
 
 			});
+
+			//Show the per-parcel fields of the selected provider
+			vp_woo_pont_metabox.parcels.render();
 		},
 		generate_label: function() {
 			var $this = $(this);
@@ -2745,6 +2895,12 @@ jQuery(document).ready(function($) {
 			//If a custom provider is set
 			if($('input[name="home_delivery_provider"]:checked').val()) {
 				data.provider = $('input[name="home_delivery_provider"]:checked').val();
+			}
+
+			//Per-parcel details
+			var parcels = vp_woo_pont_metabox.parcels.collect();
+			if(parcels) {
+				data.parcels = parcels;
 			}
 
 			//Show loading indicator

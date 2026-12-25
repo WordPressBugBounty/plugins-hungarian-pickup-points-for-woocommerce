@@ -74,7 +74,7 @@ class VP_Woo_Pont_Kvikk {
 
 		//Support multi-parcel shipments
 		add_action('vp_woo_pont_metabox_after_generate_options', array( $this, 'add_sender_id_field'));
-		add_action('vp_woo_pont_metabox_after_generate_options', array( $this, 'add_additional_package_fields'));
+		add_filter('vp_woo_pont_parcel_fields', array( $this, 'add_parcel_fields'), 10, 2);
 		add_action('vp_woo_pont_metabox_after_generate_options', array( $this, 'add_extra_services_fields'));
 
 		//Automatic pricing
@@ -878,32 +878,29 @@ class VP_Woo_Pont_Kvikk {
 			$shipment['parcels'][0]['services'] = $enabled_services;
 		}
 
-		//Support for multiple packages
-		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- The nonce is checked in the AJAX handler that generates the label.
-		if(isset($_POST['package_count']) && $_POST['package_count'] > 1 && isset($_POST['additional_package_data']) && is_string($_POST['additional_package_data'])) {
+		//Support for multiple packages, with weight, value, size and services set per parcel in the metabox
+		if(isset($data['options']['package_count']) && $data['options']['package_count'] > 1) {
+			$single_value = round($shipment['parcels'][0]['value']/$data['options']['package_count']);
+			$default_services = isset($shipment['parcels'][0]['services']) ? $shipment['parcels'][0]['services'] : array();
+			$total_weight = $shipment['parcels'][0]['weight'];
 			$shipment['parcels'] = array();
-			$additional_package_data = json_decode(wp_unslash($_POST['additional_package_data']), true); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- JSON, each value is used as a number below.
-			if(!is_array($additional_package_data)) $additional_package_data = array();
 
-			foreach ($additional_package_data as $parcel_index => $parcel_data) {
-				$weight = $parcel_data['weight'];
-				$cost = $parcel_data['cost'];
-				$length = $parcel_data['length'];
-				$width = $parcel_data['width'];
-				$height = $parcel_data['height'];
-				$services = $parcel_data['services'];
-				
-				// Process this specific parcel with all its data
+			foreach (VP_Woo_Pont()->labels->get_parcels($data, $total_weight) as $parcel_data) {
 				$parcel = array(
-					'weight' => intval($weight),
-					'value' => intval($cost),
-					'services' => $services
+					'weight' => $parcel_data['weight'],
+					'value' => isset($parcel_data['value']) ? round($parcel_data['value']) : $single_value,
+					'services' => isset($parcel_data['services']) ? $parcel_data['services'] : $default_services
 				);
 
-				if($length && $width && $height) {
-					$parcel['length'] = intval($length);
-					$parcel['width'] = intval($width);
-					$parcel['height'] = intval($height);
+				//Same insurance limit as for a single parcel
+				if($insurance_limit && $parcel['value'] > $insurance_limit) {
+					$parcel['value'] = intval($insurance_limit);
+				}
+
+				if(!empty($parcel_data['length']) && !empty($parcel_data['width']) && !empty($parcel_data['height'])) {
+					$parcel['length'] = $parcel_data['length'];
+					$parcel['width'] = $parcel_data['width'];
+					$parcel['height'] = $parcel_data['height'];
 				}
 
 				$shipment['parcels'][] = $parcel;
@@ -1475,6 +1472,8 @@ class VP_Woo_Pont_Kvikk {
 			$order->delete_meta_data('_vp_woo_pont_parcel_id');
 			$order->delete_meta_data('_vp_woo_pont_parcel_pdf');
 			$order->delete_meta_data('_vp_woo_pont_parcel_number');
+			$order->delete_meta_data('_vp_woo_pont_parcel_created');
+			$order->delete_meta_data('_vp_woo_pont_tracking_stopped');
 			$order->delete_meta_data('_vp_woo_pont_parcel_pending');
 			$order->delete_meta_data('_vp_woo_pont_parcel_info');
 			$order->delete_meta_data('_vp_woo_pont_parcel_count');
@@ -1814,211 +1813,29 @@ class VP_Woo_Pont_Kvikk {
 			</li>
 		<?php
 	}
-	public function add_additional_package_fields($order) {
-		$packaging_types = get_option('vp_woo_pont_packagings');
+	//Per-parcel weight, value, size and services in the metabox for multi-parcel shipments
+	public function add_parcel_fields($parcel_fields, $order) {
+		$services = $this->extra_services;
+		unset($services['nextday']);
 
-		?>
-			<li style="display:none" id="vp_woo_pont_kvikk_parcels">
-				<label>Küldemények adatai</label>
-				<ul class="vp-woo-pont-kvikk-parcels">
-					<li class="vp-woo-pont-kvikk-parcel-sample" style="display:none;">
-						<div class="vp-woo-pont-kvikk-parcel-main-fields">
-							<div class="vp-woo-pont-kvikk-parcel-unit">
-								<input type="text" name="vp_woo_pont_kvikk_package_weights[]" placeholder="" value="" />
-								<span>gramm</span>
-							</div>
-							<div class="vp-woo-pont-kvikk-parcel-unit">
-								<input type="text" name="vp_woo_pont_kvikk_package_costs[]" placeholder="" value="" />
-								<span>Ft</span>
-							</div>
-						</div>
-						<?php if($packaging_types) { ?>
-							<div class="vp-woo-pont-kvikk-parcel-package-size">
-								<div class="vp-woo-pont-kvikk-parcel-unit">
-									<input type="text" name="vp_woo_pont_kvikk_length" placeholder="" value="" />
-									<span>cm</span>
-								</div>
-								<div class="vp-woo-pont-kvikk-parcel-unit">
-									<input type="text" name="vp_woo_pont_kvikk_width" placeholder="" value="" />
-									<span>cm</span>
-								</div>
-								<div class="vp-woo-pont-kvikk-parcel-unit">
-									<input type="text" name="vp_woo_pont_kvikk_height" placeholder="" value="" />
-									<span>cm</span>
-								</div>
-								<a href="#" class="vp-woo-pont-kvikk-parcel-boxes-btn">
-									<span class="dashicons dashicons-archive"></span>
-								</a>
-							</div>
-							<ul class="vp-woo-pont-kvikk-parcel-packaging-types" style="display: none;">
-								<?php foreach ( $packaging_types as $packaging_id => $packaging_type ): ?>
-									<li>
-										<input type="radio" name="vp_woo_pont_kvikk_packaging_type" data-length="<?php echo esc_attr($packaging_type['length']); ?>" data-width="<?php echo esc_attr($packaging_type['width']); ?>" data-height="<?php echo esc_attr($packaging_type['height']); ?>" id="vp_woo_pont_kvikk_packaging_type_<?php echo esc_attr($packaging_type['sku']); ?>" value="<?php echo esc_attr($packaging_type['sku']); ?>">
-										<label for="vp_woo_pont_kvikk_packaging_type_<?php echo esc_attr($packaging_type['sku']); ?>">
-											<?php echo esc_html($packaging_type['name']); ?>
-											<small>
-												<?php echo esc_html($packaging_type['length']); ?>x<?php echo esc_html($packaging_type['width']); ?>x<?php echo esc_html($packaging_type['height']); ?>cm
-											</small>
-										</label>
-									</li>
-								<?php endforeach; ?>
-								<li>
-									<input type="radio" name="vp_woo_pont_kvikk_packaging_type" id="vp_woo_pont_kvikk_packaging_type_custom" value="custom">
-									<label for="vp_woo_pont_kvikk_packaging_type_custom">
-										<?php esc_html_e('Custom packaging', 'vp-woo-pont'); ?>
-									</label>
-								</li>
-							</ul>
-						<?php } ?>
-
-						<ul>
-							<?php foreach (VP_Woo_Pont()->providers['kvikk']->extra_services as $service_id => $service): ?>
-								<?php
-								if($service_id == 'nextday') {
-									continue;
-								}
-								$saved_options = [];
-								$services_check = array('fragile', 'oversized');
-								foreach ($services_check as $check_service) {
-									if ($this->is_extra_service_needed($order, $check_service)) {
-										$saved_options[] = $check_service;
-									}
-								}
-								?>
-								<li>
-									<label for="vp_woo_pont_extra_service_<?php echo esc_attr($service_id); ?>">
-										<input type="checkbox" name="vp_woo_pont_kvikk_services" id="vp_woo_pont_kvikk_service_<?php echo esc_attr($service_id); ?>" value="<?php echo esc_attr($service_id); ?>" <?php checked(in_array($service_id, $saved_options)); ?> />
-										<span><?php echo esc_html__($service, 'vp-woo-pont'); // phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText -- Translates the service labels. ?></span>
-									</label>
-								</li>
-							<?php endforeach; ?>
-						</ul>
-
-					</li>
-				</ul>
-			</li>
-
-			<script>
-			jQuery(document).ready(function($){
-				function renderKvikkParcels(count) {
-					var $list = $('.vp-woo-pont-kvikk-parcels');
-					var $sample = $list.find('.vp-woo-pont-kvikk-parcel-sample');
-					$list.find('.vp-woo-pont-kvikk-parcel:not(.vp-woo-pont-kvikk-parcel-sample)').remove();
-					for (var i = 0; i < count; i++) {
-						var $clone = $sample.clone(true, true).removeClass('vp-woo-pont-kvikk-parcel-sample').addClass('vp-woo-pont-kvikk-parcel').show();
-						// Ensure unique name attributes for packaging_type radios
-						$clone.find('input[type=radio][name=vp_woo_pont_kvikk_packaging_type]').each(function(){
-							$(this).attr('name', 'vp_woo_pont_kvikk_packaging_type_' + i);
-						});
-						// Preselect custom if none selected
-						var $radios = $clone.find('input[type=radio][name="vp_woo_pont_kvikk_packaging_type_' + i + '"]');
-						if ($radios.filter(':checked').length === 0) {
-							$radios.filter('[value="custom"]').prop('checked', true).trigger('change');
-						}
-						$list.append($clone);
-					}
+		$default_services = array();
+		if($order) {
+			foreach (array('fragile', 'oversized') as $check_service) {
+				if ($this->is_extra_service_needed($order, $check_service)) {
+					$default_services[] = $check_service;
 				}
+			}
+		}
 
-				$(document).on('change', '#vp_woo_pont_package_count', function(){
-					var package_count = parseInt($(this).val(), 10) || 0;
-					var provider = $('.vp-woo-pont-metabox-content').data('provider_id');
-
-					if(provider != 'kvikk') {
-						return;
-					}
-
-					$('#vp_woo_pont_kvikk_parcels').hide();
-					$('.vp-woo-pont-package-size').show();
-					$('.vp-woo-pont-package-weight').show();
-					$('.vp-woo-pont-package-services').show();
-
-					if(package_count > 1) {
-						$('#vp_woo_pont_kvikk_parcels').show();
-						$('.vp-woo-pont-package-weight').hide();
-						$('.vp-woo-pont-package-size').hide();
-						$('.vp-woo-pont-package-services').hide();
-						renderKvikkParcels(package_count);
-					}
-				});
-
-				// Show/hide packaging types list on "Boxes" button click
-				$(document).on('click', '.vp-woo-pont-kvikk-parcel-boxes-btn', function(e){
-					e.preventDefault();
-					var $parcel = $(this).closest('.vp-woo-pont-kvikk-parcel, .vp-woo-pont-kvikk-parcel-sample');
-					var $types = $parcel.find('.vp-woo-pont-kvikk-parcel-packaging-types');
-					if ($types.is(':visible')) {
-						$types.hide();
-					} else {
-						$types.show();
-					}
-				});
-
-				// When a packaging type is selected, fill in the dimensions, set readonly, and hide the list
-				$(document).on('change', '.vp-woo-pont-kvikk-parcel-packaging-types input[type=radio]', function(){
-					var $li = $(this).closest('.vp-woo-pont-kvikk-parcel, .vp-woo-pont-kvikk-parcel-sample');
-					var $length = $li.find('input[name="vp_woo_pont_kvikk_length"]');
-					var $width = $li.find('input[name="vp_woo_pont_kvikk_width"]');
-					var $height = $li.find('input[name="vp_woo_pont_kvikk_height"]');
-					if($(this).val() !== 'custom') {
-						$length.val($(this).data('length')).prop('readonly', true);
-						$width.val($(this).data('width')).prop('readonly', true);
-						$height.val($(this).data('height')).prop('readonly', true);
-					} else {
-						$length.val('').prop('readonly', false);
-						$width.val('').prop('readonly', false);
-						$height.val('').prop('readonly', false);
-					}
-					$li.find('.vp-woo-pont-kvikk-parcel-packaging-types').hide();
-				});
-
-				// Make clicking the label also select the radio button
-				$(document).on('click', '.vp-woo-pont-kvikk-parcel-packaging-types label', function(e){
-					var $radio = $(this).closest('li').find('input[type=radio]');
-					if (!$radio.prop('checked')) {
-						$radio.prop('checked', true).trigger('change');
-					}
-					// Prevent default label click to avoid double event
-					e.preventDefault();
-				});
-
-				// AJAX Prefilter: collect all parcel data and append to request
-				$.ajaxPrefilter(function(options, originalOptions, jqXHR) {
-					if(options && typeof options.data === 'string' && options.data.includes('vp_woo_pont_generate_label')) {
-						var package_count = parseInt($('input#vp_woo_pont_package_count').val(), 10) || 0;
-						if(package_count > 1) {
-							var package_data = {};
-							$('.vp-woo-pont-kvikk-parcel').each(function(index){
-								var weight = $(this).find('input[name="vp_woo_pont_kvikk_package_weights[]"]').val();
-								var cost = $(this).find('input[name="vp_woo_pont_kvikk_package_costs[]"]').val();
-								var length = $(this).find('input[name="vp_woo_pont_kvikk_length"]').val();
-								var width = $(this).find('input[name="vp_woo_pont_kvikk_width"]').val();
-								var height = $(this).find('input[name="vp_woo_pont_kvikk_height"]').val();
-
-								var package_services_array = $(this).find('input[name="vp_woo_pont_kvikk_services"]:checked')
-									.map(function (){
-									return $(this).val();
-								}).toArray();
-
-								// Store all package data with explicit index
-								package_data[index] = {
-									weight: weight || '',
-									cost: cost || '',
-									length: length || '',
-									width: width || '',
-									height: height || '',
-									services: package_services_array
-								};
-							});
-							
-							// Send as JSON for easy server-side processing
-							options.data += '&additional_package_data='+encodeURIComponent(JSON.stringify(package_data));
-
-						}
-					}
-				});
-			});
-			</script>
-			<?php
+		$parcel_fields['kvikk'] = array(
+			'min_count' => 2,
+			'fields' => array('weight', 'value', 'size', 'services'),
+			'weight_unit' => 'g',
+			'replaces' => array('package-weight', 'package-size', 'package-services'),
+			'services' => $services,
+			'default_services' => $default_services,
+		);
+		return $parcel_fields;
 	}
 
 	public function is_extra_service_needed($order, $service_type) {

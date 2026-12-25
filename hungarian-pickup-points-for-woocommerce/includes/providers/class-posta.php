@@ -487,18 +487,38 @@ class VP_Woo_Pont_Posta {
 			$packages =  $data['options']['package_count'];
 			$extra_packages = $packages-1;
 
-			//Divide insurance and weight values
+			//Weight and insurance value are entered per parcel in the metabox, if not, the total is divided equally
 			$total_insurance = $parcel['item'][0]['services']['value'];
 			$single_insurance = round($total_insurance/$packages);
-			$single_weight = round($data['package']['weight_gramm']/$packages);
+			$parcels = VP_Woo_Pont()->labels->get_parcels($data, $data['package']['weight_gramm']);
+			$order_currency = $data['package']['currency'];
+			$get_insurance = function($parcel_data) use ($single_insurance, $insurance_limit, $order_currency) {
+				if(!isset($parcel_data['value'])) {
+					return $single_insurance;
+				}
+
+				//Entered in the order currency, MPL needs HUF
+				$value = $parcel_data['value'];
+				if($order_currency != 'HUF') {
+					$value = VP_Woo_Pont_Helpers::convert_currency($order_currency, 'HUF', $value);
+				}
+
+				$value = max(1, round($value));
+				if($insurance_limit && $value > $insurance_limit) {
+					$value = intval($insurance_limit);
+				}
+				return $value;
+			};
 
 			//Set first packages weight and insurance value
-			$parcel['item'][0]['weight']['value'] = $single_weight;
-			$parcel['item'][0]['services']['value'] = $single_insurance;
+			$parcel['item'][0]['weight']['value'] = $parcels[0]['weight'];
+			$parcel['item'][0]['services']['value'] = $get_insurance($parcels[0]);
 
 			//Create extra items
 			for ($i = 0; $i < $extra_packages; $i++){
 				$new_item = $parcel['item'][0];
+				$new_item['weight']['value'] = $parcels[$i+1]['weight'];
+				$new_item['services']['value'] = $get_insurance($parcels[$i+1]);
 				if($data['package']['cod']) {
 					$new_item['services']['cod'] = 0; //Reset COD, we only collect for the first package
 					$cod_index = array_search('K_UVT', $new_item['services']['extra']);
